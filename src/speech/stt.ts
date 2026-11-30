@@ -119,10 +119,10 @@ export function startWebSpeech(lang: Lang, onWords: (words: Word[]) => void): { 
   };
 }
 
-export async function indianTranscribe(blob: Blob): Promise<Word[]> {
+export async function indianTranscribe(blob: Blob, lang: Lang): Promise<Word[]> {
   const url = import.meta.env.VITE_STT_URL;
   if (!url) throw new Error("VITE_STT_URL is not set");
-  const response = await fetch(url, {
+  const response = await fetch(`${url}${url.includes("?") ? "&" : "?"}lang=${lang}`, {
     method: "POST",
     headers: { "Content-Type": blob.type || "audio/webm" },
     body: blob,
@@ -196,7 +196,9 @@ export async function startLive(lang: Lang, onWords: (words: Word[]) => void, au
         const blob = new Blob(chunks, { type: chunks[0].type || "audio/webm" });
         if (import.meta.env.VITE_STT_URL) {
           try {
-            words = await indianTranscribe(blob);
+            words = await indianTranscribe(blob, lang);
+            // no word timings from the engine: time them from the voice bursts
+            if (words.every((word) => !word.start && !word.end)) words = retimed(words, bursts, pitches);
           } catch {
             /* keep the Web Speech transcript */
           }

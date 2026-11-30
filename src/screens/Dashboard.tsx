@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { heatmap, needLine, trend, whoNeedsMe } from "../score/classview";
-import { parseAddStudent, parseVisit } from "../score/commands";
+import { aserLine } from "../score/aser";
+import { parseAddStudent, parseTeacherCommand, parseVisit } from "../score/commands";
+import { listenOnce } from "../speech/stt";
 import { go } from "../router";
 import { addAbsence, addStudent, addVisit, latestCheck } from "../storage";
 import { useStore } from "../store";
@@ -8,6 +10,7 @@ import type { Diagnosis } from "../types";
 import { DIAGNOSIS_NAME } from "../types";
 import { BigButton, DiagnosisIcon, Top, WisprField } from "../ui";
 
+const WEAK: Diagnosis[] = ["decoding", "comprehension"];
 const ORDER: Diagnosis[] = ["decoding", "speed", "phrasing", "comprehension"];
 
 export function Dashboard() {
@@ -18,8 +21,31 @@ export function Dashboard() {
   const [visitText, setVisitText] = useState("");
   const [childText, setChildText] = useState("");
   const [notice, setNotice] = useState("");
+  const [weakOnly, setWeakOnly] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [listening, setListening] = useState(false);
   const chosen = cells.find((cell) => cell.sound === sound);
   const maxCount = Math.max(1, ...cells.map((cell) => cell.count));
+
+  async function listen() {
+    setListening(true);
+    const text = await listenOnce("en", 6000);
+    setListening(false);
+    setHeard(text);
+    const cmd = parseTeacherCommand(text, db.students);
+    if (!cmd) return setNotice("Did not understand. Try: next child, mark Ravi absent, show weak readers.");
+    if (cmd.kind === "absent") {
+      update((current) => addAbsence(current, cmd.student.id));
+      setNotice(`${cmd.student.name} is absent today.`);
+    } else if (cmd.kind === "weak") {
+      setWeakOnly(true);
+      setNotice("Showing weak readers.");
+      document.getElementById("by-diagnosis")?.scrollIntoView();
+    } else if (needs[0]) {
+      setNotice(`Opening check for ${needs[0].student.name}.`);
+      go(`#/test?student=${needs[0].student.id}`);
+    } else setNotice("No one needs you today.");
+  }
 
   return (
     <main data-testid="dashboard" className="pb-4">
@@ -28,6 +54,13 @@ export function Dashboard() {
         <BigButton testId="start-check" onClick={() => go("#/test")}>
           Start a check
         </BigButton>
+        <div>
+          <BigButton tone="paper" onClick={() => void listen()}>
+            {listening ? "Listening..." : "Voice command"}
+          </BigButton>
+          {heard ? <p className="mt-1 text-[16px]">Heard: {heard}</p> : null}
+          {notice ? <p className="mt-1 text-[18px] text-leaf">{notice}</p> : null}
+        </div>
 
         <section>
           <h2 className="text-[24px] font-bold text-indigo">Who needs me today</h2>
@@ -119,9 +152,14 @@ export function Dashboard() {
           </BigButton>
         </section>
 
-        <section className="grid gap-4">
+        <section className="grid gap-4" id="by-diagnosis">
           <h2 className="text-[24px] font-bold text-indigo">By diagnosis</h2>
-          {ORDER.map((diagnosis) => {
+          {weakOnly ? (
+            <button type="button" className="text-left text-[16px] underline" onClick={() => setWeakOnly(false)}>
+              Weak readers only. Show all.
+            </button>
+          ) : null}
+          {ORDER.filter((diagnosis) => !weakOnly || WEAK.includes(diagnosis)).map((diagnosis) => {
             const students = db.students.filter((student) => latestCheck(db, student.id)?.diagnosis === diagnosis);
             return (
               <div key={diagnosis}>
@@ -139,7 +177,10 @@ export function Dashboard() {
                           onClick={() => go(`#/student/${student.id}`)}
                         >
                           <span lang={student.lang}>{student.name}</span>
-                          <span className="font-semibold">{Math.round(attempt?.wcpm ?? 0)} WCPM</span>
+                          <span className="font-semibold">
+                            {Math.round(attempt?.wcpm ?? 0)} WCPM
+                            {attempt ? ` · ${aserLine(attempt.levelAssigned, attempt.accuracy, attempt.wcpm).split(" · ")[0]}` : ""}
+                          </span>
                         </button>
                       </li>
                     );
@@ -194,6 +235,13 @@ export function Dashboard() {
               </button>
             ))}
           </div>
+          <ul className="mt-2 grid gap-1 text-[18px]" data-testid="sound-counts">
+            {cells.map((cell) => (
+              <li key={cell.sound}>
+                {cell.sound} — {cell.count} {cell.count === 1 ? "child" : "children"}
+              </li>
+            ))}
+          </ul>
           {chosen ? (
             <div className="mt-3 grid gap-2">
               <p className="text-[18px]">

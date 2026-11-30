@@ -1,9 +1,15 @@
+import { parentStats, praise } from "../copy";
 import { needLine, trend, whoNeedsMe } from "../score/classview";
 import { go } from "../router";
 import { exportClass, importClass, latestCheck } from "../storage";
 import { useStore } from "../store";
 import { DIAGNOSIS_NAME } from "../types";
-import { BigButton, Top } from "../ui";
+import { BigButton, Top, starCount } from "../ui";
+
+function shareText(text: string) {
+  if (navigator.share) void navigator.share({ text }).catch(() => {});
+  else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+}
 
 export function ReportScreen() {
   const { db, update } = useStore();
@@ -34,6 +40,19 @@ export function ReportScreen() {
                 <span className="text-[16px]">{latest?.diagnosis ? DIAGNOSIS_NAME[latest.diagnosis] : "No check"}</span>
                 <span className="text-[18px] font-bold">{last === undefined ? "—" : last}</span>
                 <span className="text-[22px] font-bold text-indigo">{arrow}</span>
+                {latest && !latest.unclear ? (
+                  <button
+                    type="button"
+                    className="no-print col-span-4 text-left text-[16px] font-semibold text-indigo underline"
+                    onClick={() =>
+                      shareText(
+                        `${parentStats(student, db.attempts).text} ${"★".repeat(starCount(latest.accuracy))} ${praise(student.lang, latest.diagnosis ?? "decoding", latest.practiceWord)}`,
+                      )
+                    }
+                  >
+                    Share with parent
+                  </button>
+                ) : null}
               </li>
             );
           })}
@@ -44,6 +63,11 @@ export function ReportScreen() {
             tone="paper"
             onClick={() => {
               const blob = new Blob([exportClass(db)], { type: "application/json" });
+              const file = new File([blob], "padhai-check-3b.json", { type: "application/json" });
+              if (navigator.canShare?.({ files: [file] })) {
+                void navigator.share({ files: [file] }).then(() => localStorage.setItem("padhai-check-backup", new Date().toISOString()), () => {});
+                return;
+              }
               const url = URL.createObjectURL(blob);
               const link = document.createElement("a");
               link.href = url;

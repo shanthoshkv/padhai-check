@@ -42,6 +42,10 @@ npm run build    # static site in dist/
 VITE_STT_URL=https://your-stt/transcribe docker compose up --build
 ```
 
+### Bhashini on Vercel
+
+`api/stt.ts` proxies recordings to Bhashini (ULCA ASR). In the Vercel project set `VITE_STT_URL=/api/stt` (build-time), `BHASHINI_USER_ID` and `BHASHINI_API_KEY`, then redeploy. Without the two keys the function returns 501 and the app keeps Web Speech. Bhashini gives no word timings, so the app times the words from the voice bursts. Browser audio is WebM; if Bhashini rejects it, convert it server-side or fall back to Web Speech (untested against the live service).
+
 ## Data
 
 - The class lives in `localStorage`, and recordings live in IndexedDB on that one device. **Clearing the browser deletes the class.**

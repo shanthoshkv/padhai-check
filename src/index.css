@@ -1,3 +1,13 @@
+/* woff2-only: @fontsource CSS also emits legacy .woff */
+@font-face{font-family:'Anek Latin';font-style:normal;font-display:swap;font-weight:400;src:url(../node_modules/@fontsource/anek-latin/files/anek-latin-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Anek Latin';font-style:normal;font-display:swap;font-weight:600;src:url(../node_modules/@fontsource/anek-latin/files/anek-latin-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Anek Latin';font-style:normal;font-display:swap;font-weight:700;src:url(../node_modules/@fontsource/anek-latin/files/anek-latin-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Anek Kannada';font-style:normal;font-display:swap;font-weight:400;src:url(../node_modules/@fontsource/anek-kannada/files/anek-kannada-kannada-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Anek Kannada';font-style:normal;font-display:swap;font-weight:600;src:url(../node_modules/@fontsource/anek-kannada/files/anek-kannada-kannada-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Anek Kannada';font-style:normal;font-display:swap;font-weight:700;src:url(../node_modules/@fontsource/anek-kannada/files/anek-kannada-kannada-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Anek Devanagari';font-style:normal;font-display:swap;font-weight:400;src:url(../node_modules/@fontsource/anek-devanagari/files/anek-devanagari-devanagari-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Anek Devanagari';font-style:normal;font-display:swap;font-weight:600;src:url(../node_modules/@fontsource/anek-devanagari/files/anek-devanagari-devanagari-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Anek Devanagari';font-style:normal;font-display:swap;font-weight:700;src:url(../node_modules/@fontsource/anek-devanagari/files/anek-devanagari-devanagari-700-normal.woff2) format('woff2')}
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

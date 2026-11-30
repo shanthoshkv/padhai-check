@@ -1,3 +1,4 @@
+import { aserLine } from "../score/aser";
 import { go } from "../router";
 import { latestCheck } from "../storage";
 import { useStore } from "../store";
@@ -22,6 +23,7 @@ export function Student({ id }: { id: string }) {
           {latest?.diagnosis ? DIAGNOSIS_NAME[latest.diagnosis] : "No check yet"}
           {latest ? ` · ${LEVEL_NAME[latest.levelAssigned]} · ${Math.round(latest.wcpm)} WCPM` : ""}
         </p>
+        {latest && !latest.unclear ? <p className="text-[18px]">{aserLine(latest.levelAssigned, latest.accuracy, latest.wcpm)}</p> : null}
         {student.problemSounds.length ? <p className="text-[18px]">Sounds: {student.problemSounds.join(", ")}</p> : null}
         <BigButton onClick={() => go("#/test")}>New check</BigButton>
         <BigButton tone="marigold" onClick={() => go(`#/practice/${student.id}`)}>

@@ -6,7 +6,7 @@ import { parseCommand } from "../score/commands";
 import { synthesize, type DemoKind } from "../score/demos";
 import { scoreReading, toAttempt } from "../score/diagnose";
 import { LOUD_RMS, sampleNoise } from "../speech/capture";
-import { listenOnce, playDemo, startLive } from "../speech/stt";
+import { indianEngineConfigured, listenOnce, playDemo, startLive } from "../speech/stt";
 import { speak } from "../speech/tts";
 import { addAttempt } from "../storage";
 import { useStore } from "../store";
@@ -39,11 +39,12 @@ export function Assess() {
   const { db, update } = useStore();
   const homeId = queryOf(location.hash).get("home");
   const homeStudent = db.students.find((student) => student.id === homeId) ?? null;
-  const [step, setStep] = useState<Step>(homeStudent ? (db.demoMode ? "pick" : "noise") : "command");
+  const chosen = homeStudent ?? db.students.find((student) => student.id === queryOf(location.hash).get("student")) ?? null;
+  const [step, setStep] = useState<Step>(chosen ? (db.demoMode ? "pick" : "noise") : "command");
   const [text, setText] = useState("");
   const [demo, setDemo] = useState<DemoKind | "live">(db.demoMode ? "strong" : "live");
-  const [pickedStudent, setPickedStudent] = useState<string | null>(homeStudent?.id ?? null);
-  const [pickedLevel, setPickedLevel] = useState<Level | null>(homeStudent ? "story" : null);
+  const [pickedStudent, setPickedStudent] = useState<string | null>(chosen?.id ?? null);
+  const [pickedLevel, setPickedLevel] = useState<Level | null>(chosen ? "story" : null);
   const [passageId, setPassageId] = useState<string | null>(null);
   const [noiseBad, setNoiseBad] = useState(false);
   const [micError, setMicError] = useState("");
@@ -475,6 +476,7 @@ export function Assess() {
           passage={passage}
           home={Boolean(homeStudent)}
           attempts={db.attempts}
+          approx={!(db.demoMode && demo !== "live") && !indianEngineConfigured()}
         />
       ) : null}
     </main>
@@ -550,12 +552,14 @@ function ChildResult({
   passage,
   home,
   attempts,
+  approx,
 }: {
   attempt: Attempt;
   student: Student;
   passage: Passage | undefined;
   home: boolean;
   attempts: Attempt[];
+  approx: boolean;
 }) {
   const level = passage?.level ?? "story";
   const stats = parentStats(student, attempts);
@@ -592,6 +596,7 @@ function ChildResult({
               </div>
             ))}
           </div>
+          {approx ? <p className="text-[14px]">Speed is approximate (browser speech)</p> : null}
           <p className="text-[26px] font-bold leading-snug" lang={student.lang} data-testid="praise">
             {line}
           </p>

@@ -5,8 +5,9 @@ import { exportClass, importClass } from "../storage";
 import type { Passage, Word } from "../types";
 import { listenSeconds } from "../types";
 import { alignReading, tokenizePassage } from "./align";
-import { needLine, whoNeedsMe } from "./classview";
-import { parseAddStudent, parseCommand, parseDiagnosis, parseVisit, romanize } from "./commands";
+import { aserLevel } from "./aser";
+import { heatmap, needLine, whoNeedsMe } from "./classview";
+import { parseAddStudent, parseCommand, parseDiagnosis, parseTeacherCommand, parseVisit, romanize } from "./commands";
 import { synthesize } from "./demos";
 import { applyOverride, scoreReading } from "./diagnose";
 import { fold, wordsMatch } from "./normalize";
@@ -297,5 +298,30 @@ describe("class seed", () => {
     const next = applyOverride(attempt, index, "correct", passage);
     expect(next.correctWords).toBe(attempt.correctWords + 1);
     expect(next.accuracy).toBeGreaterThan(attempt.accuracy);
+  });
+});
+
+describe("teacher voice, heatmap, ASER", () => {
+  it("parses teacher commands", () => {
+    expect(parseTeacherCommand("next child", STUDENTS)?.kind).toBe("next");
+    expect(parseTeacherCommand("agla bachcha", STUDENTS)?.kind).toBe("next");
+    expect(parseTeacherCommand("show weak readers", STUDENTS)?.kind).toBe("weak");
+    expect(parseTeacherCommand("kamzor bachche", STUDENTS)?.kind).toBe("weak");
+    const absent = parseTeacherCommand("mark Ravi absent", STUDENTS);
+    expect(absent?.kind === "absent" && absent.student.id).toBe("ravi");
+    const hai = parseTeacherCommand("Meera absent hai", STUDENTS);
+    expect(hai?.kind === "absent" && hai.student.id).toBe("meera");
+    expect(parseTeacherCommand("hello", STUDENTS)).toBeNull();
+  });
+  it("counts problem sounds across students", () => {
+    const cells = heatmap(STUDENTS, [], []);
+    expect(cells.find((cell) => cell.sound === "ಕ್ಷ")?.count).toBe(2);
+    expect(cells[0].count).toBeGreaterThanOrEqual(cells[cells.length - 1].count);
+  });
+  it("maps ASER level", () => {
+    expect(aserLevel("story", 0.9)).toBe("Story");
+    expect(aserLevel("story", 0.4)).toBe("Paragraph");
+    expect(aserLevel("letters", 0.3)).toBe("Beginner");
+    expect(aserLevel("words", 0.8)).toBe("Word");
   });
 });

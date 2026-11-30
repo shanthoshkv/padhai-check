@@ -252,3 +252,19 @@ export function parseVisit(raw: string, students: Student[]): Student | null {
   const parsed = parseCommand(raw, students);
   return parsed.students.length === 1 ? parsed.students[0] : null;
 }
+
+export type TeacherCommand =
+  | { kind: "next" }
+  | { kind: "weak" }
+  | { kind: "absent"; student: Student };
+
+export function parseTeacherCommand(raw: string, students: Student[]): TeacherCommand | null {
+  const roman = romanize(raw);
+  if (/\b(absent|anupasthit|gair ?hazir)\b/.test(roman)) {
+    const found = parseCommand(raw, students).students;
+    return found.length === 1 ? { kind: "absent", student: found[0] } : null;
+  }
+  if (/\b(agal[ae]?|agl[ae]|next)\b/.test(roman)) return { kind: "next" };
+  if (/\b(weak|kamz?j?or\w*|kamaj\w*)/.test(roman)) return { kind: "weak" };
+  return null;
+}
