@@ -6,3 +6,4 @@ dist/
 .remember/
 
 .vercel
+.playwright-mcp/
