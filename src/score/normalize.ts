@@ -58,17 +58,19 @@ export function levenshtein(a: string, b: string): number {
   return dp[cols - 1];
 }
 
+let FOLDED_LOANS: string[][] | undefined;
 function sameLoan(a: string, b: string): boolean {
-  return LOANS.some((group) => {
-    const folded = group.map((item) => fold(item));
-    return folded.includes(a) && folded.includes(b);
-  });
+  FOLDED_LOANS ??= LOANS.map((group) => group.map((item) => fold(item)));
+  return FOLDED_LOANS.some((group) => group.includes(a) && group.includes(b));
 }
 
 /** Score whether the word was read. Short items must match exactly so letters do not collapse. */
 export function wordsMatch(heard: string, expected: string, extra: VariantPair[] = []): boolean {
-  const left = fold(heard, extra);
-  const right = fold(expected, extra);
+  return foldedMatch(fold(heard, extra), fold(expected, extra));
+}
+
+/** wordsMatch for strings already passed through fold. */
+export function foldedMatch(left: string, right: string): boolean {
   if (!left || !right) return false;
   if (left === right) return true;
   if (sameLoan(left, right)) return true;
