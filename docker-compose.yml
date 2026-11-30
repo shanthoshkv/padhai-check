@@ -1,0 +1,7 @@
+# docker compose up --build
+# Then open port 3000. The Padhai Check launch screen is the page.
+services:
+  padhai-check:
+    build: .
+    ports:
+      - "3000:3000"

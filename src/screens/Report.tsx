@@ -1,0 +1,74 @@
+import { trend } from "../score/classview";
+import { go } from "../router";
+import { exportClass, importClass, latestCheck } from "../storage";
+import { useStore } from "../store";
+import { DIAGNOSIS_NAME } from "../types";
+import { BigButton, Top } from "../ui";
+
+export function ReportScreen() {
+  const { db, update } = useStore();
+  return (
+    <main data-testid="report">
+      <div className="no-print">
+        <Top title="Class sheet" onBack={() => go("#/class")} />
+      </div>
+      <div className="grid gap-4 px-4 py-4">
+        <h2 className="text-[28px] font-bold text-indigo">Class 3B</h2>
+        <p className="text-[16px]">One line each. The arrow compares the latest words-a-minute with the one before it.</p>
+        <ul className="grid gap-2">
+          {db.students.map((student) => {
+            const latest = latestCheck(db, student.id);
+            const bars = trend(db.attempts, student.id);
+            const last = bars[bars.length - 1];
+            const prev = bars[bars.length - 2];
+            const arrow = prev === undefined || last === undefined ? "·" : last > prev ? "↑" : last < prev ? "↓" : "→";
+            return (
+              <li key={student.id} className="grid grid-cols-[1.2fr_1fr_auto_auto] items-baseline gap-2 border-b border-indigo/15 py-2">
+                <span className="text-[18px] font-semibold" lang={student.lang}>
+                  {student.name}
+                </span>
+                <span className="text-[16px]">{latest?.diagnosis ? DIAGNOSIS_NAME[latest.diagnosis] : "No check"}</span>
+                <span className="text-[18px] font-bold">{last === undefined ? "—" : last}</span>
+                <span className="text-[22px] font-bold text-indigo">{arrow}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="no-print grid gap-2">
+          <BigButton onClick={() => window.print()}>Print or share</BigButton>
+          <BigButton
+            tone="paper"
+            onClick={() => {
+              const blob = new Blob([exportClass(db)], { type: "application/json" });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = "padhai-check-3b.json";
+              link.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            Save the class file
+          </BigButton>
+          <label className="tap flex cursor-pointer items-center justify-center rounded-2xl border-2 border-indigo bg-paper px-4 text-[20px] font-semibold">
+            Open a class file
+            <input
+              type="file"
+              accept="application/json"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                void file.text().then((raw) => {
+                  const next = importClass(raw);
+                  if (!next) return;
+                  update(() => next);
+                });
+              }}
+            />
+          </label>
+        </div>
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,285 @@
+import { describe, expect, it } from "vitest";
+import { parentStats } from "../copy";
+import { buildSeed, findPassage, STUDENTS } from "../seed";
+import { exportClass, importClass } from "../storage";
+import type { Passage, Word } from "../types";
+import { listenSeconds } from "../types";
+import { alignReading, tokenizePassage } from "./align";
+import { whoNeedsMe } from "./classview";
+import { parseAddStudent, parseCommand, parseDiagnosis, parseVisit, romanize } from "./commands";
+import { synthesize } from "./demos";
+import { applyOverride, scoreReading } from "./diagnose";
+import { fold, wordsMatch } from "./normalize";
+import { tagSounds } from "./notes";
+import { splitAkshara } from "./syllables";
+
+const story: Passage = {
+  id: "t-story",
+  lang: "en",
+  level: "story",
+  title: "Story",
+  text: "Ravi and Meera walked to the school garden. Did you see this flower? They poured some water.",
+  questions: [
+    { prompt: "Where did they walk?", keywords: ["garden"] },
+    { prompt: "What did they pour?", keywords: ["water"] },
+  ],
+};
+
+function wordsOf(text: string, gap = 0.15): Word[] {
+  let time = 0;
+  return text.split(/\s+/).filter(Boolean).map((part) => {
+    const start = time;
+    const end = start + 0.25;
+    time = end + gap;
+    return { text: part.replace(/[.,?]/g, ""), start, end, confidence: 0.95 };
+  });
+}
+
+describe("normalize", () => {
+  it("folds the regional pairs", () => {
+    expect(fold("ಶಾಲೆ")).toBe(fold("ಸಾಲೆ"));
+    expect(fold("ಕೊಳ")).toBe(fold("ಕೊಲ"));
+    expect(fold("शहर")).toBe(fold("सहर"));
+    expect(fold("ज़रा")).toBe(fold("जरा"));
+    expect(wordsMatch("ಶಾಲೆ", "ಸಾಲೆ")).toBe(true);
+    expect(wordsMatch("school", "स्कूल")).toBe(true);
+    expect(wordsMatch("A", "B")).toBe(false);
+    expect(wordsMatch("cat", "car")).toBe(false);
+  });
+
+  it("accepts a teacher variant", () => {
+    expect(wordsMatch("ba", "da", [{ from: "ba", to: "da" }])).toBe(true);
+  });
+});
+
+describe("align", () => {
+  const passage = tokenizePassage("cat sat mat.");
+
+  it("marks a skip, a substitution, a self-correction and a repeat", () => {
+    const skipped = alignReading(passage, wordsOf("cat mat"));
+    expect(skipped.map((token) => token.status)).toEqual(["correct", "skipped", "correct"]);
+
+    const substituted = alignReading(tokenizePassage("cat sat"), wordsOf("car sat"));
+    expect(substituted[0].status).toBe("substituted");
+    expect(substituted[1].status).toBe("correct");
+
+    const fixed = alignReading(tokenizePassage("cat sat"), wordsOf("ba cat sat"));
+    expect(fixed[0].status).toBe("selfCorrected");
+    expect(fixed[0].falseStart).toBe("ba");
+    expect(fixed[1].status).toBe("correct");
+
+    const repeated = alignReading(tokenizePassage("cat sat"), wordsOf("cat cat sat"));
+    expect(repeated.map((token) => token.status)).toEqual(["correct", "correct"]);
+  });
+
+  it("does not count the unread tail as skips", () => {
+    const partial = alignReading(passage, wordsOf("cat"));
+    expect(partial.map((token) => token.status)).toEqual(["correct", "unread", "unread"]);
+  });
+
+  it("drops a low-confidence fragment instead of marking it", () => {
+    const tokens = tokenizePassage("one two three");
+    const words: Word[] = [
+      { text: "one", start: 0, end: 0.3, confidence: 0.9 },
+      { text: "zzzz", start: 0.4, end: 0.6, confidence: 0.2 },
+      { text: "two", start: 0.7, end: 1, confidence: 0.9 },
+      { text: "three", start: 1.1, end: 1.4, confidence: 0.9 },
+    ];
+    const score = scoreReading({
+      passage: { ...story, id: "tiny", level: "words", text: "one two three", questions: [] },
+      words,
+    });
+    expect(score.unclear).toBe(false);
+    expect(score.accuracy).toBe(1);
+    expect(alignReading(tokens, words.filter((word) => word.confidence >= 0.5)).every((token) => token.status === "correct")).toBe(true);
+  });
+});
+
+describe("scoring profiles", () => {
+  it("separates strong, word-by-word, flat, noisy and decoding reads", () => {
+    const tokens = tokenizePassage(story.text);
+    const strong = scoreReading({
+      passage: story,
+      words: synthesize(tokens, "strong"),
+      answers: ["garden", "water"],
+    });
+    expect(strong.unclear).toBe(false);
+    expect(strong.accuracy).toBeGreaterThan(0.9);
+    expect(strong.wcpm).toBeGreaterThan(65);
+    expect(strong.wcpm).toBeLessThan(90);
+    expect(strong.punctuation.hit / strong.punctuation.total).toBeGreaterThan(0.8);
+    expect(strong.pitch).toBe("rose");
+    expect(strong.style).toBe("phrase");
+
+    const slow = scoreReading({
+      passage: story,
+      words: synthesize(tokens, "word"),
+      answers: ["garden", "water"],
+    });
+    expect(slow.diagnosis).toBe("speed");
+    expect(slow.style).toBe("word");
+    expect(slow.hesitations).toBeGreaterThan(0);
+
+    const flat = scoreReading({
+      passage: story,
+      words: synthesize(tokens, "flat"),
+      answers: ["garden", "water"],
+    });
+    expect(flat.diagnosis).toBe("phrasing");
+    expect(flat.punctuation.hit / flat.punctuation.total).toBeLessThan(0.6);
+    expect(flat.pitch).toBe("flat");
+
+    const noisy = scoreReading({ passage: story, words: synthesize(tokens, "noisy"), answers: ["hmm", "hmm"] });
+    expect(noisy.unclear).toBe(true);
+    expect(noisy.diagnosis).toBeNull();
+
+    const decoding = scoreReading({
+      passage: story,
+      words: synthesize(tokens, "decoding"),
+      answers: ["garden", "water"],
+    });
+    expect(decoding.diagnosis).toBe("decoding");
+    expect(decoding.accuracy).toBeLessThan(0.8);
+    expect(decoding.alignment.some((token) => token.status === "selfCorrected")).toBe(true);
+  });
+
+  it("assigns comprehension when the reading is solid and the answers miss", () => {
+    const tokens = tokenizePassage(story.text);
+    const score = scoreReading({
+      passage: story,
+      words: synthesize(tokens, "strong"),
+      answers: ["hmm", "no"],
+    });
+    expect(score.diagnosis).toBe("comprehension");
+    expect(score.levelAssigned).toBe("story");
+  });
+});
+
+describe("commands and notes", () => {
+  it("romanizes Kannada, Devanagari and Latin into one key", () => {
+    expect(romanize("ರವಿ")).toBe("ravi");
+    expect(romanize("रवि")).toBe("ravi");
+    expect(romanize("ಕಥೆ")).toBe("kathe");
+    expect(romanize("कहानी")).toBe("kahani");
+    expect(romanize("स्टोरी")).toBe("stori");
+    expect(romanize("Ravi")).toBe("ravi");
+  });
+
+  it("parses a code-mixed teacher command", () => {
+    const parsed = parseCommand("3B, Ravi ka story test start karo", STUDENTS);
+    expect(parsed.ready).toBe(true);
+    expect(parsed.students[0].id).toBe("ravi");
+    expect(parsed.level).toBe("story");
+    expect(parsed.classId).toBe("3b");
+
+    const hindi = parseCommand("कक्षा 3B रवि का स्टोरी टेस्ट शुरू करो", STUDENTS);
+    expect(hindi.ready).toBe(true);
+    expect(hindi.students[0].id).toBe("ravi");
+    expect(hindi.level).toBe("story");
+
+    const kannada = parseCommand("ರವಿ ಕಥೆ", STUDENTS);
+    expect(kannada.ready).toBe(true);
+    expect(kannada.classId).toBe("3b");
+    expect(kannada.level).toBe("story");
+  });
+
+  it("asks the teacher to choose when two names tie", () => {
+    const twins = [
+      { ...STUDENTS[0], id: "ravi-a" },
+      { ...STUDENTS[0], id: "ravi-b", name: "ರವಿ 2" },
+    ];
+    const parsed = parseCommand("Ravi story", twins);
+    expect(parsed.ready).toBe(false);
+    expect(parsed.students).toHaveLength(2);
+  });
+
+  it("tags ba and da from a voice note", () => {
+    expect(tagSounds("Ravi ba aur da mein confuse hota hai")).toEqual(["ba/da"]);
+    expect(tagSounds("ba / da")).toEqual(["ba/da"]);
+  });
+
+  it("adds a child and reads a diagnosis that ignores the negated label", () => {
+    expect(parseAddStudent("Add Priya, Kannada, class 3B")).toEqual({ name: "Priya", lang: "kn" });
+    expect(parseAddStudent("Add Rahul, Hindi")).toEqual({ name: "Rahul", lang: "hi" });
+    expect(parseAddStudent("hello")).toBeNull();
+    expect(parseDiagnosis("this is speed, not decoding")).toBe("speed");
+    expect(parseDiagnosis("no speed, this is phrasing")).toBe("phrasing");
+    expect(parseVisit("Sat with Imran", STUDENTS)?.id).toBe("imran");
+  });
+});
+
+describe("class seed", () => {
+  it("gives class 3B four weeks and the diagnoses the dashboard needs", () => {
+    const now = Date.parse("2026-04-20T09:00:00Z");
+    const db = buildSeed(now);
+    expect(db.students).toHaveLength(10);
+    for (const student of db.students) {
+      const mine = db.attempts.filter((attempt) => attempt.studentId === student.id);
+      expect(mine).toHaveLength(4);
+    }
+    const byId = (id: string) =>
+      db.attempts
+        .filter((attempt) => attempt.studentId === id)
+        .sort((a, b) => +new Date(b.at) - +new Date(a.at))[0];
+    expect(byId("ravi").diagnosis).toBe("decoding");
+    expect(byId("kiran").diagnosis).toBe("speed");
+    expect(byId("lakshmi").diagnosis).toBe("phrasing");
+    expect(byId("dev").diagnosis).toBe("phrasing");
+    expect(byId("aisha").diagnosis).toBe("comprehension");
+    expect(byId("imran").diagnosis).toBe("comprehension");
+    expect(byId("meera").diagnosis).toBe("phrasing");
+    expect(findPassage(db.passages, "kn", "story").text).toContain("ಕ್ಷೇತ್ರ");
+
+    const needs = whoNeedsMe(db.students, db.attempts, now).map((row) => row.student.id);
+    expect(needs[0]).toBe("imran");
+    expect(needs).toContain("ravi");
+
+    const parent = parentStats(db.students[0], db.attempts, now);
+    expect(parent.delta).toBe(5);
+    expect(parent.text).toContain("5");
+
+    const visited = whoNeedsMe(db.students, db.attempts, now, [
+      { id: "visit-imran", studentId: "imran", at: new Date(now).toISOString() },
+    ]).map((row) => row.student.id);
+    expect(visited[0]).not.toBe("imran");
+    expect(visited).not.toContain("imran");
+  });
+
+  it("practises a hard conjunct, and keeps listen times by level", () => {
+    const passage = findPassage(buildSeed().passages, "kn", "story");
+    const score = scoreReading({
+      passage,
+      words: synthesize(tokenizePassage(passage.text), "strong"),
+    });
+    expect(score.practiceWord).toBe("ಕ್ಷೇತ್ರ");
+    expect(listenSeconds("letters")).toBe(15);
+    expect(listenSeconds("words")).toBe(30);
+    expect(listenSeconds("sentences")).toBe(60);
+    expect(listenSeconds("story")).toBe(60);
+  });
+
+  it("round-trips a class file and rejects a broken one", () => {
+    const now = Date.parse("2026-04-20T09:00:00Z");
+    const db = buildSeed(now);
+    const back = importClass(exportClass(db));
+    expect(back?.students).toHaveLength(10);
+    expect(back?.attempts).toHaveLength(40);
+    expect(back?.demoMode).toBe(true);
+    expect(back?.visits).toEqual([]);
+    expect(importClass("not json")).toBeNull();
+    expect(importClass(JSON.stringify({ version: 1, students: [], attempts: [], passages: [] }))).toBeNull();
+    expect(importClass(JSON.stringify({ version: 2, students: db.students, attempts: [], passages: [] }))).toBeNull();
+  });
+
+  it("splits a conjunct and rescores an override", () => {
+    expect(splitAkshara("ಕ್ಷೇತ್ರ").length).toBeGreaterThan(1);
+    const now = Date.parse("2026-04-20T09:00:00Z");
+    const db = buildSeed(now);
+    const attempt = db.attempts.filter((item) => item.studentId === "ravi").sort((a, b) => +new Date(b.at) - +new Date(a.at))[0];
+    const index = attempt.alignment.findIndex((token) => token.status === "substituted");
+    const passage = findPassage(db.passages, "kn", "story");
+    const next = applyOverride(attempt, index, "correct", passage);
+    expect(next.correctWords).toBe(attempt.correctWords + 1);
+    expect(next.accuracy).toBeGreaterThan(attempt.accuracy);
+  });
+});

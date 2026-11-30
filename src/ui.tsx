@@ -1,0 +1,321 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import { alignReading, tokenizePassage } from "./score/align";
+import type { AlignedToken, Lang, VariantPair, Word } from "./types";
+
+export function Icon({ d, children }: { d?: string; children?: ReactNode }) {
+  return (
+    <svg viewBox="0 0 32 32" className="h-8 w-8 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+      {d ? <path d={d} strokeLinejoin="round" strokeLinecap="round" /> : children}
+    </svg>
+  );
+}
+
+export function IconBook() {
+  return (
+    <Icon>
+      <path d="M6 6h8a4 4 0 0 1 4 4v16H10a4 4 0 0 0-4 4V6z" />
+      <path d="M26 6h-8a4 4 0 0 0-4 4v16h8a4 4 0 0 1 4 4V6z" />
+    </Icon>
+  );
+}
+
+export function IconHouse() {
+  return <Icon d="M4 14 L16 5 L28 14 V27 H20 V18 H12 V27 H4 Z" />;
+}
+
+export function IconMic() {
+  return (
+    <Icon>
+      <rect x="11" y="4" width="10" height="16" rx="5" />
+      <path d="M8 15a8 8 0 0 0 16 0M16 23v5M11 28h10" />
+    </Icon>
+  );
+}
+
+export function IconEar() {
+  return <Icon d="M20 8a6 6 0 0 0-9 5c0 3 2 4 2 7a3 3 0 0 0 6 0v-2c2 0 4-2 4-5a6 6 0 0 0-3-5z" />;
+}
+
+export function IconHare() {
+  return (
+    <Icon>
+      <path d="M11 14c0-6 2-9 3-9s2 3 2 7" />
+      <path d="M18 13c1-6 3-8 4-8s2 3 1 8" />
+      <ellipse cx="15" cy="20" rx="7" ry="5" />
+    </Icon>
+  );
+}
+
+export function IconSign() {
+  return (
+    <Icon>
+      <path d="M16 28V8" />
+      <path d="M16 8h10l-2 4 2 4H16" />
+    </Icon>
+  );
+}
+
+export function IconAsk() {
+  return (
+    <Icon>
+      <circle cx="16" cy="16" r="11" />
+      <path d="M12 13a4 4 0 1 1 6 3c-1 1-2 2-2 3M16 23h.1" />
+    </Icon>
+  );
+}
+
+export function IconSpeaker() {
+  return <Icon d="M6 12h5l7-5v18l-7-5H6zM22 12a6 6 0 0 1 0 8" />;
+}
+
+export function Top({ title, onBack }: { title: string; onBack?: () => void }) {
+  return (
+    <header className="flex items-center gap-2 bg-indigo px-3 py-3 text-chalk">
+      {onBack ? (
+        <button type="button" className="tap grid place-items-center rounded-2xl px-3 text-[28px]" onClick={onBack} aria-label="Back">
+          ←
+        </button>
+      ) : null}
+      <h1 className="text-[26px] font-bold leading-none">{title}</h1>
+    </header>
+  );
+}
+
+export function BigButton({
+  children,
+  onClick,
+  tone = "indigo",
+  testId,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  tone?: "indigo" | "marigold" | "paper" | "leaf";
+  testId?: string;
+}) {
+  const tones = {
+    indigo: "bg-indigo text-chalk",
+    marigold: "bg-marigold text-ink",
+    paper: "border-2 border-indigo bg-paper text-ink",
+    leaf: "bg-leaf text-chalk",
+  };
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={onClick}
+      className={`tap flex w-full items-center justify-center gap-3 rounded-2xl px-4 text-left text-[20px] font-semibold ${tones[tone]}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function WisprField({
+  value,
+  onChange,
+  example,
+  testId = "wispr-field",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  example?: string;
+  testId?: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <label className="block">
+      <span className="flex items-center gap-2 text-[18px] font-semibold text-indigo">
+        <IconMic /> Speak with Wispr Flow
+      </span>
+      <textarea
+        ref={ref}
+        data-testid={testId}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="mt-2 min-h-[132px] w-full rounded-2xl border-2 border-indigo bg-white px-4 py-3 text-[20px] leading-snug text-ink"
+      />
+      {example ? <span className="mt-2 block text-[16px] leading-snug text-ink/70">{example}</span> : null}
+    </label>
+  );
+}
+
+export function SpeakerButton({ onClick, label = "Hear it" }: { onClick: () => void; label?: string }) {
+  return (
+    <button type="button" onClick={onClick} className="tap inline-flex items-center gap-2 rounded-2xl bg-marigold px-4 text-[18px] font-semibold text-ink">
+      <IconSpeaker /> {label}
+    </button>
+  );
+}
+
+export function Stars({ count }: { count: number }) {
+  return (
+    <span className="inline-flex gap-1 text-leaf" aria-label={`${count} of 3 stars`}>
+      {[0, 1, 2].map((index) => (
+        <svg key={index} viewBox="0 0 24 24" className="h-8 w-8">
+          <path
+            d="M12 3l2.4 5.6L20 9.3l-4 4.2.9 6.1L12 16.8 7.1 19.6 8 13.5 4 9.3l5.6-.7L12 3z"
+            fill={index < count ? "currentColor" : "none"}
+            stroke="currentColor"
+            strokeWidth="1.4"
+          />
+        </svg>
+      ))}
+    </span>
+  );
+}
+
+export function starCount(ratio: number): number {
+  if (ratio >= 0.8) return 3;
+  if (ratio >= 0.5) return 2;
+  return 1;
+}
+
+export function MicRing({
+  elapsed,
+  total = 60,
+  running,
+  onPress,
+}: {
+  elapsed: number;
+  total?: number;
+  running: boolean;
+  onPress: () => void;
+}) {
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference * (1 - Math.min(1, elapsed / total));
+  const left = Math.max(0, Math.ceil(total - elapsed));
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <button type="button" onClick={onPress} className="relative grid h-28 w-28 place-items-center" aria-label="Stop listening" data-testid="mic">
+        <svg viewBox="0 0 100 100" className="absolute h-28 w-28 -rotate-90">
+          <circle cx="50" cy="50" r={radius} stroke="#E39B00" strokeOpacity="0.35" strokeWidth="8" fill="none" />
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            stroke="#E39B00"
+            strokeWidth="8"
+            fill="none"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+          />
+        </svg>
+        <span className={`grid h-[72px] w-[72px] place-items-center rounded-full bg-indigo text-chalk ${running ? "mic-pulse" : ""}`}>
+          <IconMic />
+        </span>
+      </button>
+      <span className="text-[18px] font-semibold">{left}s</span>
+    </div>
+  );
+}
+
+export function Plant({ stage }: { stage: number }) {
+  const grow = Math.min(3, Math.max(0, stage));
+  return (
+    <svg viewBox="0 0 120 140" className="mx-auto h-40 w-36" aria-hidden="true">
+      <ellipse cx="60" cy="124" rx="28" ry="8" fill="#E39B00" opacity="0.8" />
+      {grow >= 1 ? <path d="M60 120 C58 90 58 70 60 48" stroke="#0F6B38" strokeWidth="4" fill="none" /> : null}
+      {grow >= 1 ? <ellipse cx="60" cy="112" rx="7" ry="5" fill="#C48A2A" /> : <ellipse cx="60" cy="118" rx="6" ry="4" fill="#C48A2A" />}
+      {grow >= 2 ? <path d="M60 78 C40 70 36 52 48 48 C44 66 54 74 60 78" fill="#0F6B38" /> : null}
+      {grow >= 2 ? <path d="M60 70 C82 60 88 44 74 40 C78 58 68 66 60 70" fill="#146B38" /> : null}
+      {grow >= 3 ? <circle cx="60" cy="36" r="12" fill="#E39B00" /> : null}
+      {grow >= 3 ? <circle cx="60" cy="36" r="5" fill="#FFF3D6" /> : null}
+    </svg>
+  );
+}
+
+export function linesOf(tokens: { word: string; punct: string }[]): { word: string; punct: string }[][] {
+  const lines: { word: string; punct: string }[][] = [];
+  let current: { word: string; punct: string }[] = [];
+  for (const token of tokens) {
+    current.push(token);
+    if (token.punct === "." || token.punct === "?" || token.punct === "!") {
+      lines.push(current);
+      current = [];
+    }
+  }
+  if (current.length) lines.push(current);
+  return lines;
+}
+
+export function ReadingPane({
+  text,
+  lang,
+  words,
+  variants,
+  nudgeText,
+}: {
+  text: string;
+  lang: Lang;
+  words: Word[];
+  variants: VariantPair[];
+  nudgeText?: string;
+}) {
+  const tokens = tokenizePassage(text);
+  const aligned = alignReading(
+    tokens,
+    words.filter((word) => word.confidence >= 0.5 && word.text),
+    variants,
+  );
+  const lines = groupAligned(aligned);
+  const current = Math.max(0, lines.findIndex((line) => line.some((token) => token.status === "unread")));
+  const lineRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    lineRef.current?.scrollIntoView({ block: "nearest" });
+  }, [current]);
+  return (
+    <div data-testid="reading" lang={lang}>
+      {nudgeText ? (
+        <p data-testid="nudge" className="mb-3 rounded-2xl bg-marigold px-4 py-3 text-[20px] font-semibold leading-snug">
+          {nudgeText}
+        </p>
+      ) : null}
+      <div className="space-y-3 text-left text-[28px] leading-snug">
+        {lines.map((line, lineIndex) => (
+          <p
+            key={lineIndex}
+            ref={lineIndex === current ? lineRef : undefined}
+            className={lineIndex === current ? "rounded-2xl bg-marigold/25 px-2 py-1" : "px-2"}
+          >
+            {line.map((token, index) => {
+              const heard = token.status === "correct" || token.status === "selfCorrected";
+              return (
+                <span key={index} className={heard ? "text-leaf" : "text-ink"}>
+                  {token.word}
+                  {token.punct}
+                  {index < line.length - 1 ? " " : ""}
+                </span>
+              );
+            })}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function groupAligned(tokens: AlignedToken[]): AlignedToken[][] {
+  const lines: AlignedToken[][] = [];
+  let current: AlignedToken[] = [];
+  for (const token of tokens) {
+    current.push(token);
+    if (token.punct === "." || token.punct === "?" || token.punct === "!") {
+      lines.push(current);
+      current = [];
+    }
+  }
+  if (current.length) lines.push(current);
+  return lines.length ? lines : [tokens];
+}
+
+export function DiagnosisIcon({ name }: { name: string }) {
+  if (name === "decoding") return <IconEar />;
+  if (name === "speed") return <IconHare />;
+  if (name === "phrasing") return <IconSign />;
+  return <IconAsk />;
+}

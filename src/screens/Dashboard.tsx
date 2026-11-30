@@ -1,0 +1,213 @@
+import { useState } from "react";
+import { heatmap, trend, whoNeedsMe } from "../score/classview";
+import { parseAddStudent, parseVisit } from "../score/commands";
+import { go } from "../router";
+import { addStudent, addVisit, latestCheck } from "../storage";
+import { useStore } from "../store";
+import type { Diagnosis } from "../types";
+import { DIAGNOSIS_NAME } from "../types";
+import { BigButton, DiagnosisIcon, Top, WisprField } from "../ui";
+
+const ORDER: Diagnosis[] = ["decoding", "speed", "phrasing", "comprehension"];
+
+export function Dashboard() {
+  const { db, update } = useStore();
+  const needs = whoNeedsMe(db.students, db.attempts, Date.now(), db.visits);
+  const cells = heatmap(db.students, db.attempts, db.notes);
+  const [sound, setSound] = useState<string | null>(null);
+  const [visitText, setVisitText] = useState("");
+  const [childText, setChildText] = useState("");
+  const [notice, setNotice] = useState("");
+  const chosen = cells.find((cell) => cell.sound === sound);
+  const maxCount = Math.max(1, ...cells.map((cell) => cell.count));
+
+  return (
+    <main data-testid="dashboard" className="pb-4">
+      <Top title="Class 3B" onBack={() => go("#/")} />
+      <div className="grid gap-6 px-4 py-4">
+        <BigButton testId="start-check" onClick={() => go("#/test")}>
+          Start a check
+        </BigButton>
+
+        <section>
+          <h2 className="text-[24px] font-bold text-indigo">Who needs me today</h2>
+          <ul className="mt-2 grid gap-2" data-testid="who-needs">
+            {needs.map((row) => (
+              <li key={row.student.id}>
+                <button
+                  type="button"
+                  className="tap flex w-full items-center gap-3 rounded-2xl border-l-8 border-indigo bg-white px-3 text-left"
+                  onClick={() => go(`#/student/${row.student.id}`)}
+                >
+                  <span className="text-indigo">
+                    <DiagnosisIcon name={latestCheck(db, row.student.id)?.diagnosis ?? "decoding"} />
+                  </span>
+                  <span>
+                    <span className="block text-[20px] font-semibold" lang={row.student.lang}>
+                      {row.student.name}
+                    </span>
+                    <span className="block text-[16px]">{row.reason}</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="tap mt-1 w-full rounded-2xl bg-marigold px-3 text-[18px] font-semibold"
+                  onClick={() => {
+                    update((current) => addVisit(current, row.student.id));
+                    setNotice(`Sat with ${row.student.name}`);
+                  }}
+                >
+                  Sat together
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3">
+            <WisprField value={visitText} onChange={setVisitText} example="Sat with Imran" testId="visit-field" />
+            <BigButton
+              tone="paper"
+              onClick={() => {
+                const student = parseVisit(visitText, db.students);
+                if (!student) {
+                  setNotice("Say who you sat with.");
+                  return;
+                }
+                update((current) => addVisit(current, student.id));
+                setNotice(`Sat with ${student.name}`);
+                setVisitText("");
+              }}
+            >
+              Save the visit
+            </BigButton>
+          </div>
+          {notice ? <p className="mt-2 text-[18px] text-leaf">{notice}</p> : null}
+        </section>
+
+        <section className="grid gap-2">
+          <h2 className="text-[24px] font-bold text-indigo">Add a child</h2>
+          <WisprField value={childText} onChange={setChildText} example="Add Priya, Kannada, class 3B" testId="add-student-field" />
+          <BigButton
+            tone="paper"
+            onClick={() => {
+              const added = parseAddStudent(childText);
+              if (!added) {
+                setNotice("Say add, the name, and Kannada, Hindi, or English.");
+                return;
+              }
+              update((current) => addStudent(current, added.name, added.lang));
+              setNotice(`${added.name} joined class 3B.`);
+              setChildText("");
+            }}
+          >
+            Add to class 3B
+          </BigButton>
+        </section>
+
+        <section className="grid gap-4">
+          <h2 className="text-[24px] font-bold text-indigo">By diagnosis</h2>
+          {ORDER.map((diagnosis) => {
+            const students = db.students.filter((student) => latestCheck(db, student.id)?.diagnosis === diagnosis);
+            return (
+              <div key={diagnosis}>
+                <h3 className="flex items-center gap-2 text-[20px] font-semibold">
+                  <DiagnosisIcon name={diagnosis} /> {DIAGNOSIS_NAME[diagnosis]}
+                </h3>
+                <ul className="mt-1 grid gap-1">
+                  {students.map((student) => {
+                    const attempt = latestCheck(db, student.id);
+                    return (
+                      <li key={student.id}>
+                        <button
+                          type="button"
+                          className="tap flex w-full items-center justify-between rounded-xl px-2 text-left text-[18px]"
+                          onClick={() => go(`#/student/${student.id}`)}
+                        >
+                          <span lang={student.lang}>{student.name}</span>
+                          <span className="font-semibold">{Math.round(attempt?.wcpm ?? 0)} WCPM</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                  {students.length === 0 ? <li className="px-2 text-[16px]">Nobody in this group today.</li> : null}
+                </ul>
+              </div>
+            );
+          })}
+        </section>
+
+        <section>
+          <h2 className="text-[24px] font-bold text-indigo">Four weeks of WCPM</h2>
+          <p className="text-[16px]">Practice reads are included.</p>
+          <ul className="mt-3 grid gap-3">
+            {db.students.map((student) => {
+              const bars = trend(db.attempts, student.id);
+              const peak = Math.max(80, ...bars, 1);
+              return (
+                <li key={student.id} className="flex items-end gap-2">
+                  <span className="w-24 shrink-0 text-[16px] font-semibold leading-tight" lang={student.lang}>
+                    {student.name}
+                  </span>
+                  <span className="flex h-16 flex-1 items-end gap-1">
+                    {bars.map((value, index) => (
+                      <span
+                        key={index}
+                        className="flex-1 rounded-t-md bg-indigo"
+                        style={{ height: `${Math.max(8, (value / peak) * 100)}%` }}
+                        title={`${value}`}
+                      />
+                    ))}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="text-[24px] font-bold text-indigo">Problem sounds</h2>
+          <div className="mt-2 grid grid-cols-3 gap-2" data-testid="heatmap">
+            {cells.map((cell) => (
+              <button
+                key={cell.sound}
+                type="button"
+                className="tap rounded-2xl px-2 text-[18px] font-semibold text-chalk"
+                style={{ background: `rgba(36, 48, 110, ${0.35 + (cell.count / maxCount) * 0.65})` }}
+                onClick={() => setSound(cell.sound === sound ? null : cell.sound)}
+              >
+                {cell.sound}
+              </button>
+            ))}
+          </div>
+          {chosen ? (
+            <div className="mt-3 grid gap-2">
+              <p className="text-[18px]">
+                {chosen.studentIds
+                  .map((id) => db.students.find((student) => student.id === id)?.name)
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+              <BigButton tone="paper" onClick={() => go(`#/variants?pair=${encodeURIComponent(chosen.sound)}`)}>
+                Teach this sound
+              </BigButton>
+              <BigButton tone="marigold" onClick={() => go(`#/practice/${chosen.studentIds[0]}?mode=decoding`)}>
+                Drill these children
+              </BigButton>
+            </div>
+          ) : null}
+        </section>
+
+        <div className="grid gap-2">
+          <BigButton tone="paper" onClick={() => go("#/passage")}>
+            Dictate a passage
+          </BigButton>
+          <BigButton tone="paper" onClick={() => go("#/variants")}>
+            Add a sound pair
+          </BigButton>
+          <BigButton onClick={() => go("#/report")}>
+            Class sheet
+          </BigButton>
+        </div>
+      </div>
+    </main>
+  );
+}

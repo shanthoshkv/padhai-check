@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #24306e;
+  color: #1c1408;
+  font-family: "Anek Latin", "Anek Kannada", "Anek Devanagari", sans-serif;
+}
+
+[lang="kn"] {
+  font-family: "Anek Kannada", "Anek Latin", sans-serif;
+}
+
+[lang="hi"] {
+  font-family: "Anek Devanagari", "Anek Latin", sans-serif;
+}
+
+button,
+textarea,
+a {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid #e39b00;
+  outline-offset: 2px;
+}
+
+.tap {
+  min-height: 56px;
+  min-width: 56px;
+}
+
+@keyframes mic-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+.mic-pulse {
+  animation: mic-pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-pulse {
+    animation: none;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media print {
+  body {
+    background: white;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

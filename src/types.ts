@@ -1,0 +1,156 @@
+export type Lang = "kn" | "hi" | "en";
+export type Level = "letters" | "words" | "sentences" | "paragraph" | "story";
+export type Diagnosis = "decoding" | "speed" | "phrasing" | "comprehension";
+export type ReadingStyle = "phrase" | "word" | "mixed";
+export type TokenStatus = "correct" | "substituted" | "skipped" | "selfCorrected" | "unread";
+export type Pitch = "rose" | "flat" | "none";
+
+export interface Word {
+  text: string;
+  start: number;
+  end: number;
+  confidence: number;
+  pitchRise?: boolean;
+}
+
+export interface PassageToken {
+  word: string;
+  punct: "" | "," | "." | "?" | "!";
+}
+
+export interface AlignedToken {
+  word: string;
+  punct: "" | "," | "." | "?" | "!";
+  status: TokenStatus;
+  heard?: string;
+  falseStart?: string;
+  start?: number;
+  end?: number;
+  pitchRise?: boolean;
+  pauseHit?: boolean | null;
+  hesitationBefore?: boolean;
+}
+
+export interface Question {
+  prompt: string;
+  keywords: string[];
+}
+
+export interface Passage {
+  id: string;
+  lang: Lang;
+  level: Level;
+  title: string;
+  text: string;
+  questions?: Question[];
+  custom?: boolean;
+  practice?: boolean;
+}
+
+export interface Student {
+  id: string;
+  name: string;
+  aliases: string[];
+  lang: Lang;
+  problemSounds: string[];
+}
+
+export interface Attempt {
+  id: string;
+  studentId: string;
+  passageId: string;
+  at: string;
+  words: Word[];
+  unclear: boolean;
+  accuracy: number;
+  correctWords: number;
+  reached: number;
+  wcpm: number;
+  spanSec: number;
+  hesitations: number;
+  style: ReadingStyle;
+  punctuation: { hit: number; total: number };
+  pitch: Pitch;
+  comprehension: number | null;
+  diagnosis: Diagnosis | null;
+  levelAssigned: Level;
+  alignment: AlignedToken[];
+  practiceWord: string;
+  demo?: string;
+  audioId?: string;
+  source?: "check" | "practice";
+  diagnosisLocked?: boolean;
+}
+
+export interface VoiceNote {
+  id: string;
+  studentId: string;
+  text: string;
+  sounds: string[];
+  at: string;
+}
+
+export interface VariantPair {
+  from: string;
+  to: string;
+}
+
+export interface Visit {
+  id: string;
+  studentId: string;
+  at: string;
+}
+
+export interface PracticeRecord {
+  id: string;
+  studentId: string;
+  at: string;
+  mode: Diagnosis;
+  summary: string;
+  wcpm?: number;
+  correctWords?: number;
+}
+
+export interface DB {
+  version: 1;
+  demoMode: boolean;
+  students: Student[];
+  passages: Passage[];
+  attempts: Attempt[];
+  notes: VoiceNote[];
+  variants: VariantPair[];
+  visits: Visit[];
+  practices: PracticeRecord[];
+}
+
+export const LEVELS: Level[] = ["letters", "words", "sentences", "paragraph", "story"];
+
+export const BENCHMARK: Record<Level, number> = {
+  letters: 40,
+  words: 30,
+  sentences: 45,
+  paragraph: 55,
+  story: 60,
+};
+
+export const LEVEL_NAME: Record<Level, string> = {
+  letters: "Letters",
+  words: "Words",
+  sentences: "Sentences",
+  paragraph: "Paragraph",
+  story: "Story",
+};
+
+export const DIAGNOSIS_NAME: Record<Diagnosis, string> = {
+  decoding: "Decoding",
+  speed: "Speed",
+  phrasing: "Phrasing",
+  comprehension: "Comprehension",
+};
+
+/** Letters and words are short. A story still gets a full minute. */
+export function listenSeconds(level: Level): number {
+  if (level === "letters") return 15;
+  if (level === "words") return 30;
+  return 60;
+}

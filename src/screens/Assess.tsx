@@ -1,0 +1,631 @@
+import { useEffect, useRef, useState } from "react";
+import { instruct, nudge, parentStats, praise, unclearSpeech } from "../copy";
+import { go, queryOf } from "../router";
+import { tokenizePassage } from "../score/align";
+import { parseCommand } from "../score/commands";
+import { synthesize, type DemoKind } from "../score/demos";
+import { scoreReading, toAttempt } from "../score/diagnose";
+import { LOUD_RMS, sampleNoise } from "../speech/capture";
+import { listenOnce, playDemo, startLive } from "../speech/stt";
+import { speak } from "../speech/tts";
+import { addAttempt } from "../storage";
+import { useStore } from "../store";
+import type { Attempt, Diagnosis, Level, Passage, Student, Word } from "../types";
+import { BENCHMARK, LEVEL_NAME, listenSeconds } from "../types";
+import { BigButton, MicRing, ReadingPane, SpeakerButton, Stars, Top, WisprField, starCount } from "../ui";
+
+const DEMOS: { id: DemoKind; label: string; note: string }[] = [
+  { id: "strong", label: "Strong reader", note: "Phrases, pauses, rising questions" },
+  { id: "word", label: "Word by word", note: "Long gaps, a nudge to keep going" },
+  { id: "flat", label: "Skips the stops", note: "Reads straight through punctuation" },
+  { id: "noisy", label: "Noisy room", note: "Too loud, then unclear audio" },
+];
+
+type Step = "command" | "pick" | "noise" | "read" | "question" | "child";
+
+function bestSkill(attempt: Attempt, level: Level): Diagnosis {
+  const punct = attempt.punctuation.total ? attempt.punctuation.hit / attempt.punctuation.total : 1;
+  const rows: [Diagnosis, number][] = [
+    ["phrasing", punct],
+    ["decoding", attempt.accuracy],
+    ["speed", Math.min(1, attempt.wcpm / BENCHMARK[level])],
+  ];
+  if (attempt.comprehension !== null) rows.push(["comprehension", attempt.comprehension]);
+  rows.sort((a, b) => b[1] - a[1]);
+  return rows[0][0];
+}
+
+export function Assess() {
+  const { db, update } = useStore();
+  const homeId = queryOf(location.hash).get("home");
+  const homeStudent = db.students.find((student) => student.id === homeId) ?? null;
+  const [step, setStep] = useState<Step>(homeStudent ? (db.demoMode ? "pick" : "noise") : "command");
+  const [text, setText] = useState("");
+  const [demo, setDemo] = useState<DemoKind | "live">(db.demoMode ? "strong" : "live");
+  const [pickedStudent, setPickedStudent] = useState<string | null>(homeStudent?.id ?? null);
+  const [pickedLevel, setPickedLevel] = useState<Level | null>(homeStudent ? "story" : null);
+  const [passageId, setPassageId] = useState<string | null>(null);
+  const [noiseBad, setNoiseBad] = useState(false);
+  const [micError, setMicError] = useState("");
+  const [words, setWords] = useState<Word[]>([]);
+  const [elapsed, setElapsed] = useState(0);
+  const [nudgeOn, setNudgeOn] = useState(false);
+  const [qIndex, setQIndex] = useState(0);
+  const [heardAnswer, setHeardAnswer] = useState("");
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const [savedAudio, setSavedAudio] = useState<string | undefined>();
+  const [noiseTry, setNoiseTry] = useState(0);
+  const finishRef = useRef<() => void>(() => {});
+  const bag = useRef({
+    words: [] as Word[],
+    answers: [] as string[],
+    finished: false,
+    nudged: false,
+    lastWord: 0,
+    started: 0,
+    stopDemo: () => {},
+    stopLive: null as null | (() => Promise<{ words: Word[]; audioId?: string }>),
+  });
+
+  const parsed = parseCommand(text, db.students);
+  const student =
+    db.students.find((item) => item.id === (pickedStudent ?? parsed.students[0]?.id)) ?? homeStudent;
+  const level = pickedLevel ?? parsed.level;
+  const choices =
+    student && level
+      ? db.passages.filter((item) => item.lang === student.lang && item.level === level && !item.practice)
+      : [];
+  const passage = choices.find((item) => item.id === passageId) ?? choices[0];
+
+  function begin(nextStudent: Student, nextLevel: Level) {
+    setPickedStudent(nextStudent.id);
+    setPickedLevel(nextLevel);
+    setNoiseBad(false);
+    setMicError("");
+    setStep(db.demoMode ? "pick" : "noise");
+  }
+
+  useEffect(() => {
+    if (step !== "noise") return;
+    if (db.demoMode && demo !== "live") {
+      if (demo === "noisy") {
+        setNoiseBad(true);
+        return;
+      }
+      const timer = window.setTimeout(() => setStep("read"), 1200);
+      return () => window.clearTimeout(timer);
+    }
+    let alive = true;
+    sampleNoise(2000)
+      .then((levelNow) => {
+        if (!alive) return;
+        if (levelNow >= LOUD_RMS) setNoiseBad(true);
+        else setStep("read");
+      })
+      .catch(() => {
+        if (alive) setMicError("Microphone is blocked. Turn demo mode on, or allow the mic.");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [step, demo, db.demoMode, noiseTry]);
+
+  useEffect(() => {
+    if (step !== "read" || !passage || !student) return;
+    const tokens = tokenizePassage(passage.text);
+    const variants = db.variants;
+    const lang = student.lang;
+    const useDemo = db.demoMode && demo !== "live";
+    bag.current.words = [];
+    bag.current.finished = false;
+    bag.current.nudged = false;
+    bag.current.lastWord = Date.now();
+    bag.current.started = Date.now();
+    setWords([]);
+    setElapsed(0);
+    setNudgeOn(false);
+    let alive = true;
+
+    const finish = async () => {
+      if (!alive || bag.current.finished) return;
+      bag.current.finished = true;
+      bag.current.stopDemo();
+      const live = bag.current.stopLive;
+      bag.current.stopLive = null;
+      let heard = bag.current.words;
+      let audioId: string | undefined;
+      if (live) {
+        try {
+          const result = await live();
+          if (result.words.length) heard = result.words;
+          audioId = result.audioId;
+        } catch {
+          /* keep whatever the demo or browser already heard */
+        }
+      }
+      if (!alive) return;
+      setWords(heard);
+      setSavedAudio(audioId);
+      bag.current.words = heard;
+      const preview = scoreReading({ passage, words: heard, variants });
+      const ask = !preview.unclear && (passage.questions?.length ?? 0) > 0 && passage.level !== "letters" && passage.level !== "words";
+      if (!ask) commit(preview, heard, audioId);
+      else {
+        bag.current.answers = [];
+        setQIndex(0);
+        setHeardAnswer("");
+        setStep("question");
+      }
+    };
+
+    finishRef.current = () => {
+      void finish();
+    };
+
+    const limit = listenSeconds(passage.level);
+    const tick = window.setInterval(() => {
+      const now = Date.now();
+      const gone = (now - bag.current.started) / 1000;
+      setElapsed(gone);
+      const silent = (now - bag.current.lastWord) / 1000;
+      if (gone >= limit || (bag.current.words.length > 0 && silent >= 8)) void finish();
+      else if (bag.current.words.length > 0 && silent >= 5 && !bag.current.nudged) {
+        bag.current.nudged = true;
+        setNudgeOn(true);
+        void speak(nudge(lang), lang);
+      }
+    }, 200);
+
+    void (async () => {
+      await speak(instruct(lang, passage.level), lang);
+      if (!alive || bag.current.finished) return;
+      bag.current.lastWord = Date.now();
+      bag.current.started = Date.now();
+      if (useDemo) {
+        const script = synthesize(tokens, demo as DemoKind);
+        const player = playDemo(
+          script,
+          (word) => {
+            bag.current.words.push(word);
+            bag.current.lastWord = Date.now();
+            setWords([...bag.current.words]);
+            const aligned = scoreReading({
+              passage,
+              words: bag.current.words,
+              variants,
+            }).alignment;
+            if (aligned.length > 0 && aligned.every((token) => token.status !== "unread")) void finish();
+          },
+          () => void finish(),
+        );
+        bag.current.stopDemo = () => player.stop();
+        return;
+      }
+      try {
+        const session = await startLive(lang, (heard) => {
+          bag.current.words.push(...heard);
+          bag.current.lastWord = Date.now();
+          setWords([...bag.current.words]);
+        }, `aud-${student.id}-${Date.now()}`);
+        if (!alive || bag.current.finished) {
+          await session.stop();
+          return;
+        }
+        bag.current.stopLive = session.stop;
+      } catch {
+        if (alive) setMicError("Microphone is blocked. Turn demo mode on, or allow the mic.");
+      }
+    })();
+
+    return () => {
+      alive = false;
+      window.clearInterval(tick);
+      bag.current.stopDemo();
+      if (!bag.current.finished) void bag.current.stopLive?.();
+    };
+    // The reading session is armed once, when the step becomes "read".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  function commit(score: ReturnType<typeof scoreReading>, heard: Word[], audioId?: string) {
+    if (!student || !passage) return;
+    const saved = toAttempt(score, {
+      id: `att-${student.id}-${Date.now()}`,
+      studentId: student.id,
+      passageId: passage.id,
+      at: new Date().toISOString(),
+      words: heard,
+      demo: demo === "live" ? undefined : demo,
+      audioId,
+    });
+    update((current) => addAttempt(current, saved));
+    setAttempt(saved);
+    setStep("child");
+  }
+
+  function acceptAnswer(answer: string) {
+    if (!passage || !student) return;
+    const next = [...bag.current.answers, answer];
+    bag.current.answers = next;
+    setHeardAnswer(answer);
+    const total = passage.questions?.length ?? 0;
+    if (next.length < total) {
+      setQIndex(next.length);
+      return;
+    }
+    const score = scoreReading({
+      passage,
+      words: bag.current.words,
+      answers: next,
+      variants: db.variants,
+    });
+    commit(score, bag.current.words, savedAudio);
+  }
+
+  useEffect(() => {
+    if (step !== "question" || !passage || !student) return;
+    const question = passage.questions?.[qIndex];
+    if (!question) return;
+    let alive = true;
+    void speak(question.prompt, student.lang);
+    if (!(db.demoMode && demo !== "live")) return () => {
+      alive = false;
+    };
+    const answer = demo === "noisy" ? "hmm" : question.keywords[0] ?? "";
+    const timer = window.setTimeout(() => {
+      if (alive) acceptAnswer(answer);
+    }, 1500);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+    // acceptAnswer is recreated each render; the timer should follow the question index only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, qIndex]);
+
+  useEffect(() => {
+    if (step !== "child" || !attempt || !student) return;
+    if (attempt.unclear) {
+      void speak(unclearSpeech(student.lang), student.lang);
+      return;
+    }
+    if (homeStudent) {
+      const stats = parentStats(student, db.attempts);
+      void speak(stats.text, student.lang);
+      return;
+    }
+    const line = praise(student.lang, bestSkill(attempt, passage?.level ?? "story"), attempt.practiceWord);
+    void speak(line, student.lang);
+  }, [step, attempt, student, homeStudent, db.attempts, passage?.level]);
+
+  return (
+    <main className="min-h-screen">
+      {step === "command" ? (
+        <>
+          <Top title="Start a check" onBack={() => go("#/class")} />
+          <div className="grid gap-4 px-4 py-4">
+            <WisprField
+              value={text}
+              onChange={setText}
+              example="Try: 3B, Ravi ka story test start karo"
+              testId="command-field"
+            />
+            <button
+              type="button"
+              className="text-left text-[18px] font-semibold text-indigo underline"
+              onClick={() => setText("3B, Ravi ka story test start karo")}
+            >
+              3B, Ravi ka story test start karo
+            </button>
+            <div className="grid grid-cols-3 gap-2" data-testid="command-chips">
+              <CommandChip label="Class" value={parsed.classId ? parsed.classId.toUpperCase() : "…"} on={Boolean(parsed.classId)} />
+              <CommandChip
+                label="Child"
+                value={parsed.students.length === 1 ? parsed.students[0].name : "…"}
+                on={parsed.students.length === 1}
+              />
+              <CommandChip label="Level" value={parsed.level ? LEVEL_NAME[parsed.level] : "…"} on={Boolean(parsed.level)} />
+            </div>
+            {text && !parsed.ready ? (
+              <p className="text-[18px] leading-snug">
+                {parsed.students.length > 1
+                  ? "Two children match. Tap one."
+                  : parsed.level
+                    ? "Say a child in 3B."
+                    : "Say letters, words, sentences, paragraph or story."}
+              </p>
+            ) : null}
+            {parsed.students.length > 1 ? (
+              <div className="grid gap-2">
+                {parsed.students.map((item) => (
+                  <BigButton key={item.id} tone="paper" onClick={() => parsed.level && begin(item, parsed.level)}>
+                    <span lang={item.lang}>{item.name}</span>
+                  </BigButton>
+                ))}
+              </div>
+            ) : null}
+            {parsed.ready && student && level ? (
+              <Confirm
+                student={student}
+                level={level}
+                choices={choices}
+                passageId={passage?.id ?? ""}
+                onPickPassage={setPassageId}
+                demoMode={db.demoMode}
+                onYes={() => begin(student, level)}
+                onNo={() => setText("")}
+              />
+            ) : null}
+          </div>
+        </>
+      ) : null}
+
+      {step === "pick" ? (
+        <>
+          <Top title="Demo reading" onBack={() => (homeStudent ? go("#/home") : setStep("command"))} />
+          <div className="grid gap-3 px-4 py-4">
+            <p className="text-[18px] leading-snug">Pick a recorded child. The check uses their timing, not the room.</p>
+            {DEMOS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                data-testid={`demo-${item.id}`}
+                className={`tap rounded-2xl border-2 px-4 text-left ${demo === item.id ? "border-marigold bg-marigold/20" : "border-indigo"}`}
+                onClick={() => setDemo(item.id)}
+              >
+                <span className="block text-[20px] font-semibold">{item.label}</span>
+                <span className="block text-[16px]">{item.note}</span>
+              </button>
+            ))}
+            <BigButton
+              onClick={() => {
+                setNoiseBad(false);
+                setStep("noise");
+              }}
+            >
+              Use this reading
+            </BigButton>
+          </div>
+        </>
+      ) : null}
+
+      {step === "noise" ? (
+        <section className="grid min-h-screen place-items-center px-4 py-8 text-center" data-testid="noise">
+          {micError ? (
+            <div className="grid gap-4">
+              <p className="text-[28px] font-bold leading-tight">{micError}</p>
+              <BigButton onClick={() => go("#/")}>Back</BigButton>
+            </div>
+          ) : noiseBad ? (
+            <div className="grid gap-4" data-testid="noise-loud">
+              <p className="text-[36px] font-bold leading-tight">Move to a quieter spot</p>
+              <BigButton
+                onClick={() => {
+                  setNoiseBad(false);
+                  setNoiseTry((count) => count + 1);
+                }}
+              >
+                Try again
+              </BigButton>
+              <BigButton
+                testId="noise-anyway"
+                tone="paper"
+                onClick={() => {
+                  setNoiseBad(false);
+                  setStep("read");
+                }}
+              >
+                Check anyway
+              </BigButton>
+            </div>
+          ) : (
+            <p className="text-[28px] font-bold">Listening to the room…</p>
+          )}
+        </section>
+      ) : null}
+
+      {step === "read" && passage && student ? (
+        <section className="flex h-[100dvh] flex-col px-4 pb-3 pt-4">
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <ReadingPane
+              text={passage.text}
+              lang={student.lang}
+              words={words}
+              variants={db.variants}
+              nudgeText={nudgeOn ? nudge(student.lang) : undefined}
+            />
+          </div>
+          <div className="flex shrink-0 justify-center pt-2">
+            <MicRing elapsed={elapsed} total={listenSeconds(passage.level)} running onPress={() => finishRef.current()} />
+          </div>
+          {micError ? <p className="text-center text-[18px]">{micError}</p> : null}
+        </section>
+      ) : null}
+
+      {step === "question" && passage && student ? (
+        <section className="grid gap-4 px-4 py-8" data-testid="question">
+          <p className="text-[18px] font-semibold text-indigo">Question {qIndex + 1}</p>
+          <p className="text-[28px] font-bold leading-snug" lang={student.lang}>
+            {passage.questions?.[qIndex]?.prompt}
+          </p>
+          <SpeakerButton onClick={() => void speak(passage.questions?.[qIndex]?.prompt ?? "", student.lang)} />
+          {heardAnswer ? (
+            <p className="text-[24px] text-leaf" lang={student.lang}>
+              {heardAnswer}
+            </p>
+          ) : (
+            <p className="text-[18px]">Listening…</p>
+          )}
+          {!(db.demoMode && demo !== "live") ? (
+            <BigButton
+              onClick={() => {
+                void listenOnce(student.lang).then((answer) => acceptAnswer(answer || "…"));
+              }}
+            >
+              Listen to the answer
+            </BigButton>
+          ) : null}
+        </section>
+      ) : null}
+
+      {step === "child" && attempt && student ? (
+        <ChildResult
+          attempt={attempt}
+          student={student}
+          passage={passage}
+          home={Boolean(homeStudent)}
+          attempts={db.attempts}
+        />
+      ) : null}
+    </main>
+  );
+}
+
+function CommandChip({ label, value, on }: { label: string; value: string; on: boolean }) {
+  return (
+    <div className={`rounded-2xl px-2 py-2 ${on ? "bg-marigold/30" : "bg-white"}`}>
+      <p className="text-[14px] font-semibold text-indigo">{label}</p>
+      <p className="truncate text-[18px] font-bold leading-tight">{value}</p>
+    </div>
+  );
+}
+
+function Confirm({
+  student,
+  level,
+  choices,
+  passageId,
+  onPickPassage,
+  demoMode,
+  onYes,
+  onNo,
+}: {
+  student: Student;
+  level: Level;
+  choices: Passage[];
+  passageId: string;
+  onPickPassage: (id: string) => void;
+  demoMode: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  return (
+    <section className="grid gap-3 rounded-3xl bg-white p-4" data-testid="confirm">
+      <div className="grid grid-cols-3 gap-2">
+        <CommandChip label="Class" value="3B" on />
+        <CommandChip label="Child" value={student.name} on />
+        <CommandChip label="Level" value={LEVEL_NAME[level]} on />
+      </div>
+      {choices.length > 1 ? (
+        <div className="grid gap-2">
+          {choices.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`tap rounded-2xl border-2 px-3 text-left text-[18px] ${item.id === passageId ? "border-marigold" : "border-indigo/30"}`}
+              onClick={() => onPickPassage(item.id)}
+            >
+              {item.title}
+              {item.custom ? " · yours" : ""}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="grid grid-cols-2 gap-3">
+        <button type="button" data-testid="confirm-yes" className="tap rounded-2xl bg-leaf text-[32px] text-chalk" onClick={onYes} aria-label="Yes, start">
+          ✓
+        </button>
+        <button type="button" data-testid="confirm-no" className="tap rounded-2xl bg-indigo text-[32px] text-chalk" onClick={onNo} aria-label="No, clear">
+          ✗
+        </button>
+      </div>
+      {demoMode ? <p className="text-[16px]">Next you can pick a demo reading.</p> : null}
+    </section>
+  );
+}
+
+function ChildResult({
+  attempt,
+  student,
+  passage,
+  home,
+  attempts,
+}: {
+  attempt: Attempt;
+  student: Student;
+  passage: Passage | undefined;
+  home: boolean;
+  attempts: Attempt[];
+}) {
+  const level = passage?.level ?? "story";
+  const stats = parentStats(student, attempts);
+  const practiseStops = attempt.diagnosis === "phrasing";
+  const line = attempt.unclear
+    ? unclearSpeech(student.lang)
+    : praise(student.lang, bestSkill(attempt, level), practiseStops ? "" : attempt.practiceWord);
+  const punct = attempt.punctuation.total ? attempt.punctuation.hit / attempt.punctuation.total : 1;
+  const skills = [
+    { label: "Sounds", ratio: attempt.accuracy },
+    { label: "Steady", ratio: Math.min(1, attempt.wcpm / BENCHMARK[level]) },
+    { label: "Pauses", ratio: punct },
+  ];
+  if (attempt.comprehension !== null) skills.push({ label: "Story", ratio: attempt.comprehension });
+
+  return (
+    <section className="grid gap-4 px-4 py-6" data-testid="child-result">
+      {attempt.unclear ? (
+        <>
+          <h2 className="text-[36px] font-bold leading-tight">Unclear audio — retest</h2>
+          <p className="text-[22px] leading-snug" lang={student.lang}>
+            {unclearSpeech(student.lang)}
+          </p>
+          <SpeakerButton onClick={() => void speak(unclearSpeech(student.lang), student.lang)} />
+          <BigButton onClick={() => go(home ? `#/home/${student.id}` : "#/test")}>Try again</BigButton>
+        </>
+      ) : (
+        <>
+          <div className="grid gap-3">
+            {skills.map((skill) => (
+              <div key={skill.label} className="flex items-center justify-between gap-3">
+                <span className="text-[20px] font-semibold">{skill.label}</span>
+                <Stars count={starCount(skill.ratio)} />
+              </div>
+            ))}
+          </div>
+          <p className="text-[26px] font-bold leading-snug" lang={student.lang} data-testid="praise">
+            {line}
+          </p>
+          <SpeakerButton onClick={() => void speak(line, student.lang)} />
+          {home ? (
+            <div className="rounded-3xl bg-indigo px-4 py-5 text-chalk" data-testid="parent-line">
+              <p className="text-[64px] font-bold leading-none">{stats.words}</p>
+              <p className="mt-1 text-[28px] font-semibold">{stats.delta >= 0 ? `+${stats.delta}` : stats.delta}</p>
+              <p className="mt-3 text-[22px] leading-snug" lang={student.lang}>
+                {stats.text}
+              </p>
+              <p className="mt-2 text-[16px] text-chalk/80">{stats.english}</p>
+              <div className="mt-4">
+                <SpeakerButton label="Hear it again" onClick={() => void speak(stats.text, student.lang)} />
+              </div>
+            </div>
+          ) : null}
+          <BigButton
+            tone="marigold"
+            onClick={() => go(`#/practice/${student.id}?mode=${attempt.diagnosis ?? "decoding"}`)}
+          >
+            {practiseStops ? "Practise the stops" : `Practise ${attempt.practiceWord}`}
+          </BigButton>
+          {home ? (
+            <BigButton tone="paper" onClick={() => go("#/home")}>
+              Back home
+            </BigButton>
+          ) : (
+            <BigButton testId="open-card" onClick={() => go(`#/result/${attempt.id}`)}>
+              Teacher card
+            </BigButton>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

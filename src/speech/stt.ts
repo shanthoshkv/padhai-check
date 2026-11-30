@@ -1,0 +1,232 @@
+import type { Lang, Word } from "../types";
+import { saveClip } from "./audioStore";
+import { openEar, pitchRose, voicedBursts } from "./capture";
+
+/**
+ * Child speech-to-text. One module, three engines:
+ * - demo: scripted words with real timestamps
+ * - webSpeech: browser recognition, timed from the microphone
+ * - indian: POST the recording to VITE_STT_URL and expect
+ *   { words: [{ text, start, end, confidence }] }
+ *   If that call fails, the Web Speech words are kept.
+ */
+
+const TAG: Record<Lang, string> = { kn: "kn-IN", hi: "hi-IN", en: "en-IN" };
+
+export function indianEngineConfigured(): boolean {
+  return Boolean(import.meta.env.VITE_STT_URL);
+}
+
+interface RecognitionAlternative {
+  transcript: string;
+  confidence: number;
+}
+
+interface RecognitionResult {
+  isFinal: boolean;
+  0: RecognitionAlternative;
+}
+
+interface RecognitionEvent {
+  resultIndex: number;
+  results: ArrayLike<RecognitionResult>;
+}
+
+interface Recognition {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: RecognitionEvent) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type RecognitionCtor = new () => Recognition;
+
+function recognitionCtor(): RecognitionCtor | null {
+  const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+export function playDemo(words: Word[], onWord: (word: Word) => void, onDone: () => void, speed = 1) {
+  const timers = words.map((word) => window.setTimeout(() => onWord(word), (word.start * 1000) / speed));
+  const end = words.reduce((max, word) => Math.max(max, word.end), 0);
+  const done = window.setTimeout(onDone, (end * 1000) / speed + 250);
+  return {
+    stop() {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      window.clearTimeout(done);
+    },
+  };
+}
+
+export function startWebSpeech(lang: Lang, onWords: (words: Word[]) => void): { stop: () => void } {
+  const Ctor = recognitionCtor();
+  if (!Ctor) throw new Error("no-speech");
+  const rec = new Ctor();
+  rec.lang = TAG[lang];
+  rec.continuous = true;
+  rec.interimResults = true;
+  const origin = performance.now();
+  let stopped = false;
+  rec.onresult = (event) => {
+    const fresh: Word[] = [];
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const result = event.results[i];
+      if (!result.isFinal) continue;
+      const alt = result[0];
+      const pieces = alt.transcript.trim().split(/\s+/).filter(Boolean);
+      if (!pieces.length) continue;
+      const confidence = alt.confidence > 0 ? alt.confidence : 0.8;
+      const now = (performance.now() - origin) / 1000;
+      const each = 0.3;
+      pieces.forEach((piece, index) => {
+        const wordEnd = now - (pieces.length - 1 - index) * 0.05;
+        fresh.push({
+          text: piece,
+          start: Math.max(0, wordEnd - each),
+          end: wordEnd,
+          confidence,
+        });
+      });
+    }
+    if (fresh.length) onWords(fresh);
+  };
+  rec.onerror = () => {
+    /* the read screen surfaces a blocked mic if nothing arrives */
+  };
+  rec.onend = () => {
+    if (stopped) return;
+    try {
+      rec.start();
+    } catch {
+      /* already running */
+    }
+  };
+  rec.start();
+  return {
+    stop() {
+      stopped = true;
+      rec.onend = null;
+      try {
+        rec.stop();
+      } catch {
+        /* already stopped */
+      }
+    },
+  };
+}
+
+export async function indianTranscribe(blob: Blob): Promise<Word[]> {
+  const url = import.meta.env.VITE_STT_URL;
+  if (!url) throw new Error("VITE_STT_URL is not set");
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": blob.type || "audio/webm" },
+    body: blob,
+  });
+  if (!response.ok) throw new Error(`STT ${response.status}`);
+  const data = (await response.json()) as { words?: { text?: string; word?: string; start?: number; end?: number; confidence?: number }[] };
+  return (data.words ?? [])
+    .map((word) => ({
+      text: String(word.text ?? word.word ?? ""),
+      start: Number(word.start ?? 0),
+      end: Number(word.end ?? 0),
+      confidence: Number(word.confidence ?? 0.8),
+    }))
+    .filter((word) => word.text);
+}
+
+export function retimed(words: Word[], bursts: { start: number; end: number }[], pitches: number[]): Word[] {
+  const timed = words.map((word, index) => {
+    const burst = bursts[index];
+    return burst ? { ...word, start: burst.start, end: Math.max(burst.end, burst.start + 0.05) } : word;
+  });
+  if (!pitchRose(pitches) || !timed.length) return timed;
+  const last = timed[timed.length - 1];
+  timed[timed.length - 1] = { ...last, pitchRise: true };
+  return timed;
+}
+
+export interface LiveSession {
+  stop: () => Promise<{ words: Word[]; audioId?: string }>;
+}
+
+export async function startLive(lang: Lang, onWords: (words: Word[]) => void, audioId: string): Promise<LiveSession> {
+  const ear = await openEar();
+  const chunks: Blob[] = [];
+  let recorder: MediaRecorder | null = null;
+  try {
+    recorder = new MediaRecorder(ear.stream);
+    recorder.ondataavailable = (event) => {
+      if (event.data.size) chunks.push(event.data);
+    };
+    recorder.start();
+  } catch {
+    recorder = null;
+  }
+  const heard: Word[] = [];
+  let engine: { stop: () => void } | null = null;
+  try {
+    engine = startWebSpeech(lang, (words) => {
+      heard.push(...words);
+      onWords(words);
+    });
+  } catch {
+    engine = null;
+  }
+  return {
+    async stop() {
+      engine?.stop();
+      if (recorder && recorder.state !== "inactive") {
+        await new Promise<void>((resolve) => {
+          recorder!.onstop = () => resolve();
+          recorder!.stop();
+        });
+      }
+      const bursts = voicedBursts(ear.frames);
+      const pitches = [...ear.pitches];
+      ear.stop();
+      let words = retimed(heard, bursts, pitches);
+      let saved: string | undefined;
+      if (chunks.length) {
+        const blob = new Blob(chunks, { type: chunks[0].type || "audio/webm" });
+        if (import.meta.env.VITE_STT_URL) {
+          try {
+            words = await indianTranscribe(blob);
+          } catch {
+            /* keep the Web Speech transcript */
+          }
+        }
+        try {
+          await saveClip(audioId, blob);
+          saved = audioId;
+        } catch {
+          saved = undefined;
+        }
+      }
+      return { words, audioId: saved };
+    },
+  };
+}
+
+export function listenOnce(lang: Lang, ms = 6000): Promise<string> {
+  return new Promise((resolve) => {
+    let text = "";
+    let handle: { stop: () => void } | null = null;
+    const timer = window.setTimeout(() => {
+      handle?.stop();
+      resolve(text.trim());
+    }, ms);
+    try {
+      handle = startWebSpeech(lang, (words) => {
+        text = `${text} ${words.map((word) => word.text).join(" ")}`.trim();
+      });
+    } catch {
+      window.clearTimeout(timer);
+      resolve("");
+    }
+  });
+}
