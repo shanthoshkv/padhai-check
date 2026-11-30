@@ -2,6 +2,8 @@
 
 A voice-first reading assessment for India's classrooms. A child reads a passage aloud in Kannada, Hindi or English. Padhai Check scores accuracy, speed (WCPM) and pauses at punctuation, then gives the teacher a class dashboard, a printable report and targeted practice.
 
+**Live:** https://padhai-check.vercel.app
+
 Everything runs in the browser. There is no server and no API key, and the class data stays on the device.
 
 ## Run it
