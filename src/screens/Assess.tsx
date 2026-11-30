@@ -319,6 +319,7 @@ export function Assess() {
             >
               3B, Ravi ka story test start karo
             </button>
+            {parsed.ready && student && level ? null : (
             <div className="grid grid-cols-3 gap-2" data-testid="command-chips">
               <CommandChip label="Class" value={parsed.classId ? parsed.classId.toUpperCase() : "—"} on={Boolean(parsed.classId)} />
               <CommandChip
@@ -328,6 +329,7 @@ export function Assess() {
               />
               <CommandChip label="Level" value={parsed.level ? LEVEL_NAME[parsed.level] : "—"} on={Boolean(parsed.level)} />
             </div>
+            )}
             {text && !parsed.ready ? (
               <p className="text-[18px] leading-snug">
                 {parsed.students.length > 1
