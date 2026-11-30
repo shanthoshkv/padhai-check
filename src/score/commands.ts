@@ -92,6 +92,7 @@ const STOP = new Set([
   "ka", "ki", "ke", "kaa", "test", "start", "shuru", "shuruu", "karo", "kar",
   "please", "the", "a", "of", "class", "kaksha", "begin", "padhai", "check",
   "nam", "nama", "student", "for", "his", "her", "do", "to",
+  "wala", "wali", "wale", "waala",
 ]);
 
 const LEVELS: { level: Level; keys: string[]; native: string[] }[] = [
@@ -123,7 +124,16 @@ function isLevelToken(token: CommandToken): Level | null {
 }
 
 function findClass(tokens: CommandToken[]): string | null {
-  const joined = tokens.map((token) => token.roman).join(" ");
+  const spoken = tokens.map((token, index) => {
+    const next = tokens[index + 1]?.roman;
+    const prev = tokens[index - 1]?.roman;
+    const numberWord = token.roman === "teen" || token.roman === "three";
+    const sectionWord = token.roman === "bee" || token.roman === "b" || token.roman === "be";
+    if (numberWord && (next === "bee" || next === "b" || next === "be")) return "3 b";
+    if (sectionWord && (prev === "teen" || prev === "three")) return "";
+    return token.roman;
+  });
+  const joined = spoken.join(" ");
   const match = joined.match(/(?:class|kaksha)?\s*([0-9])\s*([a-d])/);
   if (match) return `${match[1]}${match[2]}`;
   return null;

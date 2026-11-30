@@ -15,6 +15,7 @@ export function loadDB(): DB {
           notes: parsed.notes ?? [],
           variants: parsed.variants ?? [],
           visits: parsed.visits ?? [],
+          absences: parsed.absences ?? [],
           practices: parsed.practices ?? [],
         };
       }
@@ -27,8 +28,13 @@ export function loadDB(): DB {
   return db;
 }
 
-export function saveDB(db: DB) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+export function saveDB(db: DB): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function latestAttempt(db: DB, studentId: string): Attempt | undefined {
@@ -91,6 +97,11 @@ export function addVisit(db: DB, studentId: string, at = new Date().toISOString(
   return { ...db, visits: [...db.visits, visit] };
 }
 
+export function addAbsence(db: DB, studentId: string, at = new Date().toISOString()): DB {
+  const absence: Visit = { id: `absent-${studentId}-${Date.now()}`, studentId, at };
+  return { ...db, absences: [...db.absences, absence] };
+}
+
 export function addPractice(db: DB, record: PracticeRecord): DB {
   return { ...db, practices: [...db.practices, record] };
 }
@@ -106,6 +117,7 @@ export function exportClass(db: DB): string {
       notes: db.notes,
       variants: db.variants,
       visits: db.visits,
+      absences: db.absences,
       practices: db.practices,
     },
     null,
@@ -123,6 +135,7 @@ export function importClass(raw: string): DB | null {
       notes: parsed.notes ?? [],
       variants: parsed.variants ?? [],
       visits: parsed.visits ?? [],
+      absences: parsed.absences ?? [],
       practices: parsed.practices ?? [],
       demoMode: parsed.demoMode !== false,
     };

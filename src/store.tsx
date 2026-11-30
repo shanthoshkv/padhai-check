@@ -9,6 +9,7 @@ interface Store {
   reset: () => void;
 }
 
+let warned = false;
 const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -16,7 +17,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const update = (fn: (db: DB) => DB) => {
     setDb((prev) => {
       const next = fn(prev);
-      saveDB(next);
+      if (!saveDB(next) && !warned) {
+        warned = true;
+        window.alert("This phone is out of space. Open the report and tap \"Save the class file\" now.");
+      }
       return next;
     });
   };

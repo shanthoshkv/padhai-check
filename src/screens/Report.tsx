@@ -1,4 +1,4 @@
-import { trend } from "../score/classview";
+import { needLine, trend, whoNeedsMe } from "../score/classview";
 import { go } from "../router";
 import { exportClass, importClass, latestCheck } from "../storage";
 import { useStore } from "../store";
@@ -7,6 +7,7 @@ import { BigButton, Top } from "../ui";
 
 export function ReportScreen() {
   const { db, update } = useStore();
+  const needs = whoNeedsMe(db.students, db.attempts, Date.now(), db.visits, db.absences);
   return (
     <main data-testid="report">
       <div className="no-print">
@@ -14,6 +15,9 @@ export function ReportScreen() {
       </div>
       <div className="grid gap-4 px-4 py-4">
         <h2 className="text-[28px] font-bold text-indigo">Class 3B</h2>
+        <p className="text-[20px] font-semibold" data-testid="need-line">
+          {needLine(needs)}
+        </p>
         <p className="text-[16px]">One line each. The arrow compares the latest words-a-minute with the one before it.</p>
         <ul className="grid gap-2">
           {db.students.map((student) => {
@@ -46,10 +50,17 @@ export function ReportScreen() {
               link.download = "padhai-check-3b.json";
               link.click();
               URL.revokeObjectURL(url);
+              localStorage.setItem("padhai-check-backup", new Date().toISOString());
             }}
           >
             Save the class file
           </BigButton>
+          <p className="text-center text-[16px]">
+            Last saved:{" "}
+            {localStorage.getItem("padhai-check-backup")
+              ? new Date(localStorage.getItem("padhai-check-backup")!).toLocaleDateString()
+              : "never. Save weekly; clearing the browser deletes the class."}
+          </p>
           <label className="tap flex cursor-pointer items-center justify-center rounded-2xl border-2 border-indigo bg-paper px-4 text-[20px] font-semibold">
             Open a class file
             <input

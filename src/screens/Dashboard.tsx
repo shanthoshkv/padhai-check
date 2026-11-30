@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { heatmap, trend, whoNeedsMe } from "../score/classview";
+import { heatmap, needLine, trend, whoNeedsMe } from "../score/classview";
 import { parseAddStudent, parseVisit } from "../score/commands";
 import { go } from "../router";
-import { addStudent, addVisit, latestCheck } from "../storage";
+import { addAbsence, addStudent, addVisit, latestCheck } from "../storage";
 import { useStore } from "../store";
 import type { Diagnosis } from "../types";
 import { DIAGNOSIS_NAME } from "../types";
@@ -12,7 +12,7 @@ const ORDER: Diagnosis[] = ["decoding", "speed", "phrasing", "comprehension"];
 
 export function Dashboard() {
   const { db, update } = useStore();
-  const needs = whoNeedsMe(db.students, db.attempts, Date.now(), db.visits);
+  const needs = whoNeedsMe(db.students, db.attempts, Date.now(), db.visits, db.absences);
   const cells = heatmap(db.students, db.attempts, db.notes);
   const [sound, setSound] = useState<string | null>(null);
   const [visitText, setVisitText] = useState("");
@@ -31,6 +31,9 @@ export function Dashboard() {
 
         <section>
           <h2 className="text-[24px] font-bold text-indigo">Who needs me today</h2>
+          <p className="mt-1 text-[18px]" data-testid="who-needs-line">
+            {needLine(needs)}
+          </p>
           <ul className="mt-2 grid gap-2" data-testid="who-needs">
             {needs.map((row) => (
               <li key={row.student.id}>
@@ -49,16 +52,29 @@ export function Dashboard() {
                     <span className="block text-[16px]">{row.reason}</span>
                   </span>
                 </button>
-                <button
-                  type="button"
-                  className="tap mt-1 w-full rounded-2xl bg-marigold px-3 text-[18px] font-semibold"
-                  onClick={() => {
-                    update((current) => addVisit(current, row.student.id));
-                    setNotice(`Sat with ${row.student.name}`);
-                  }}
-                >
-                  Sat together
-                </button>
+                <div className="mt-1 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    className="tap rounded-2xl bg-marigold px-2 text-[16px] font-semibold"
+                    onClick={() => {
+                      update((current) => addVisit(current, row.student.id));
+                      setNotice(`Sat with ${row.student.name}`);
+                    }}
+                  >
+                    Sat together
+                  </button>
+                  <button
+                    type="button"
+                    data-testid={`absent-${row.student.id}`}
+                    className="tap rounded-2xl border-2 border-indigo bg-paper px-2 text-[16px] font-semibold"
+                    onClick={() => {
+                      update((current) => addAbsence(current, row.student.id));
+                      setNotice(`${row.student.name} is absent today.`);
+                    }}
+                  >
+                    Absent today
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

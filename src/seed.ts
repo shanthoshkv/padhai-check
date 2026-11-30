@@ -211,6 +211,7 @@ export function buildSeed(now = Date.now()): DB {
     notes: [],
     variants: [],
     visits: [],
+    absences: [],
     practices: [],
   };
 }

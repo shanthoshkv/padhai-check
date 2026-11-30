@@ -14,7 +14,13 @@ export function visitedToday(visits: Visit[], studentId: string, now = Date.now(
   return visits.some((visit) => visit.studentId === studentId && new Date(visit.at).toDateString() === day);
 }
 
-export function whoNeedsMe(students: Student[], attempts: Attempt[], now = Date.now(), visits: Visit[] = []): Need[] {
+export function whoNeedsMe(
+  students: Student[],
+  attempts: Attempt[],
+  now = Date.now(),
+  visits: Visit[] = [],
+  absences: Visit[] = [],
+): Need[] {
   const rows = students.map((student) => {
     const mine = attempts
       .filter((attempt) => attempt.studentId === student.id && !attempt.unclear && attempt.source !== "practice")
@@ -26,23 +32,38 @@ export function whoNeedsMe(students: Student[], attempts: Attempt[], now = Date.
     let reason = "Steady this week";
     if (age > WEEK) {
       rank = 0;
-      reason = "No check this week";
+      reason = "No check in 7 days";
     } else if (latest?.diagnosis === "decoding") {
       rank = 1;
-      reason = "Sounds are still settling";
+      reason = "Sounds";
     } else if (latest?.diagnosis === "comprehension") {
       rank = 2;
-      reason = "The story did not land";
+      reason = "Meaning";
     } else if (latest && previous && latest.wcpm + 1 < previous.wcpm) {
       rank = 3;
-      reason = "Slower than last week";
+      reason = "Reading got slower";
     }
     return { student, rank, reason };
   });
   return rows
-    .filter((row) => row.rank < 4 && !visitedToday(visits, row.student.id, now))
+    .filter(
+      (row) =>
+        row.rank < 4 &&
+        !visitedToday(visits, row.student.id, now) &&
+        !visitedToday(absences, row.student.id, now),
+    )
     .sort((a, b) => a.rank - b.rank || a.student.id.localeCompare(b.student.id))
     .slice(0, 4);
+}
+
+export function needLine(needs: Need[]): string {
+  const count = needs.length;
+  const missed = needs.filter((row) => row.rank === 0).length;
+  const head =
+    count === 0 ? "No one needs you today." : count === 1 ? "1 child needs you today." : `${count} children need you today.`;
+  if (missed === 0) return head;
+  const tail = missed === 1 ? "1 was not heard this week." : `${missed} were not heard this week.`;
+  return `${head} ${tail}`;
 }
 
 export function trend(attempts: Attempt[], studentId: string): number[] {

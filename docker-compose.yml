@@ -2,6 +2,10 @@
 # Then open port 3000. The Padhai Check launch screen is the page.
 services:
   padhai-check:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_STT_URL: ${VITE_STT_URL:-}
+    restart: unless-stopped
     ports:
       - "3000:3000"

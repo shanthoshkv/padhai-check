@@ -1,0 +1,51 @@
+# Padhai Check
+
+A voice-first reading assessment for India's classrooms. A child reads a passage aloud in Kannada, Hindi or English. Padhai Check scores accuracy, speed (WCPM) and pauses at punctuation, then gives the teacher a class dashboard, a printable report and targeted practice.
+
+Everything runs in the browser. There is no server and no API key, and the class data stays on the device.
+
+## Run it
+
+**Docker**
+```bash
+docker compose up --build
+# open http://localhost:3000
+```
+
+**Node 20+**
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # 18 tests
+npm run build    # static site in dist/
+```
+
+**Hosting:** `dist/` is a static site, so any static host works (Vercel, Netlify, GitHub Pages). It needs SPA fallback to `index.html`.
+
+## Demo mode vs live mode
+
+- **Demo mode (on by default):** scripted readings with real timestamps. It needs no microphone and is the fastest way to see the whole flow.
+- **Live mode:** turn demo mode off on the launch screen. This uses the microphone and needs:
+  - Chrome or Edge, because live recognition uses the Web Speech API
+  - **HTTPS or `localhost`**, because browsers block the mic on plain `http://<LAN-IP>`
+
+## Speech engines and privacy
+
+| Engine | When | Notes |
+|---|---|---|
+| Web Speech | default live mode | The browser vendor (Google for Chrome) processes the audio in the cloud. Word timings are estimated, then re-aligned to the voice bursts the mic picks up, so live speed scores are **approximate**. |
+| Indian STT | `VITE_STT_URL` set at build time | Your own engine (e.g. Bhashini / AI4Bharat). It receives the POSTed audio and must return `{ "words": [{ "text", "start", "end", "confidence" }] }`. Requests time out after 15 s and fall back to Web Speech. **This is the recommended production path for children's audio (DPDP Act).** |
+
+```bash
+VITE_STT_URL=https://your-stt/transcribe docker compose up --build
+```
+
+## Data
+
+- The class lives in `localStorage`, and recordings live in IndexedDB on that one device. **Clearing the browser deletes the class.**
+- To back up, open the Report and tap **Save the class file**. The report shows when you last saved. **Open a class file** restores it or moves it to another device.
+- If storage fills up, the app warns you to export.
+
+## Stack
+
+React 18, TypeScript, Vite, Tailwind, Vitest. Installable PWA with an offline shell. Served by nginx in Docker.

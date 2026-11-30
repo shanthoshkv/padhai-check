@@ -5,7 +5,7 @@ import { exportClass, importClass } from "../storage";
 import type { Passage, Word } from "../types";
 import { listenSeconds } from "../types";
 import { alignReading, tokenizePassage } from "./align";
-import { whoNeedsMe } from "./classview";
+import { needLine, whoNeedsMe } from "./classview";
 import { parseAddStudent, parseCommand, parseDiagnosis, parseVisit, romanize } from "./commands";
 import { synthesize } from "./demos";
 import { applyOverride, scoreReading } from "./diagnose";
@@ -181,6 +181,12 @@ describe("commands and notes", () => {
     expect(kannada.ready).toBe(true);
     expect(kannada.classId).toBe("3b");
     expect(kannada.level).toBe("story");
+
+    const messy = parseCommand("class teen bee, Ravi ka story wala, start karo", STUDENTS);
+    expect(messy.ready).toBe(true);
+    expect(messy.students[0].id).toBe("ravi");
+    expect(messy.level).toBe("story");
+    expect(messy.classId).toBe("3b");
   });
 
   it("asks the teacher to choose when two names tie", () => {
@@ -230,9 +236,13 @@ describe("class seed", () => {
     expect(byId("meera").diagnosis).toBe("phrasing");
     expect(findPassage(db.passages, "kn", "story").text).toContain("ಕ್ಷೇತ್ರ");
 
-    const needs = whoNeedsMe(db.students, db.attempts, now).map((row) => row.student.id);
+    const rows = whoNeedsMe(db.students, db.attempts, now);
+    const needs = rows.map((row) => row.student.id);
     expect(needs[0]).toBe("imran");
     expect(needs).toContain("ravi");
+    expect(rows.find((row) => row.student.id === "imran")?.reason).toBe("No check in 7 days");
+    expect(rows.find((row) => row.student.id === "ravi")?.reason).toBe("Sounds");
+    expect(needLine(rows)).toBe("4 children need you today. 1 was not heard this week.");
 
     const parent = parentStats(db.students[0], db.attempts, now);
     expect(parent.delta).toBe(5);
@@ -243,6 +253,11 @@ describe("class seed", () => {
     ]).map((row) => row.student.id);
     expect(visited[0]).not.toBe("imran");
     expect(visited).not.toContain("imran");
+
+    const away = whoNeedsMe(db.students, db.attempts, now, [], [
+      { id: "absent-imran", studentId: "imran", at: new Date(now).toISOString() },
+    ]).map((row) => row.student.id);
+    expect(away).not.toContain("imran");
   });
 
   it("practises a hard conjunct, and keeps listen times by level", () => {
@@ -266,6 +281,7 @@ describe("class seed", () => {
     expect(back?.attempts).toHaveLength(40);
     expect(back?.demoMode).toBe(true);
     expect(back?.visits).toEqual([]);
+    expect(back?.absences).toEqual([]);
     expect(importClass("not json")).toBeNull();
     expect(importClass(JSON.stringify({ version: 1, students: [], attempts: [], passages: [] }))).toBeNull();
     expect(importClass(JSON.stringify({ version: 2, students: db.students, attempts: [], passages: [] }))).toBeNull();

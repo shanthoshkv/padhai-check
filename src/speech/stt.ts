@@ -126,6 +126,7 @@ export async function indianTranscribe(blob: Blob): Promise<Word[]> {
     method: "POST",
     headers: { "Content-Type": blob.type || "audio/webm" },
     body: blob,
+    signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) throw new Error(`STT ${response.status}`);
   const data = (await response.json()) as { words?: { text?: string; word?: string; start?: number; end?: number; confidence?: number }[] };

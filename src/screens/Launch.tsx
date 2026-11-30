@@ -32,6 +32,20 @@ export function Launch() {
       <button type="button" className="tap mt-3 text-[18px] font-semibold text-indigo" onClick={reset}>
         Reset demo data
       </button>
+      <section className="mt-6" data-testid="sample-lines">
+        <p className="text-[16px] font-semibold text-indigo">Say one of these to start a check.</p>
+        <ul className="mt-2 grid gap-2">
+          <li lang="en" className="rounded-2xl bg-white px-3 py-3 text-[16px] leading-snug">
+            class teen bee, Ravi ka story wala, start karo
+          </li>
+          <li lang="hi" className="rounded-2xl bg-white px-3 py-3 text-[16px] leading-snug">
+            कक्षा 3B रवि का स्टोरी टेस्ट शुरू करो
+          </li>
+          <li lang="kn" className="rounded-2xl bg-white px-3 py-3 text-[16px] leading-snug">
+            ರವಿ ಕಥೆ
+          </li>
+        </ul>
+      </section>
       <p className="mt-6 text-[16px] leading-snug" data-testid="privacy">
         Recordings stay on this phone. Nothing is sent away.
       </p>
@@ -43,6 +57,9 @@ export function Launch() {
             : "Child listening uses this phone. Word timing is approximate until an Indian engine URL is set."}
       </p>
       <p className="mt-2 text-[16px] leading-snug">Add this page to the home screen to open it like an app.</p>
+      <p className="mt-2 text-[16px] leading-snug" data-testid="limits">
+        No login. A paid speech engine is optional.
+      </p>
     </main>
   );
 }

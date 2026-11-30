@@ -120,6 +120,7 @@ export interface DB {
   notes: VoiceNote[];
   variants: VariantPair[];
   visits: Visit[];
+  absences: Visit[];
   practices: PracticeRecord[];
 }
 
