@@ -19,7 +19,7 @@ export function ReportScreen() {
       <div className="no-print">
         <Top title="Class sheet" onBack={() => go("#/class")} />
       </div>
-      <div className="grid gap-4 px-4 py-4">
+      <div className="grid gap-4 pl-14 pr-4 py-4">
         <h2 className="text-[28px] font-bold text-indigo">Class 3B</h2>
         <p className="text-[20px] font-semibold" data-testid="need-line">
           {needLine(needs)}
@@ -85,7 +85,7 @@ export function ReportScreen() {
               ? new Date(localStorage.getItem("padhai-check-backup")!).toLocaleDateString()
               : "never. Save weekly; clearing the browser deletes the class."}
           </p>
-          <label className="tap flex cursor-pointer items-center justify-center rounded-2xl border-2 border-indigo bg-paper px-4 text-[20px] font-semibold">
+          <label className="tap flex cursor-pointer items-center justify-center rounded-[10px] border-[1.5px] border-indigo bg-paper px-4 text-[20px] font-semibold">
             Open a class file
             <input
               type="file"

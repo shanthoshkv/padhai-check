@@ -70,13 +70,13 @@ export function IconSpeaker() {
 
 export function Top({ title, onBack }: { title: string; onBack?: () => void }) {
   return (
-    <header className="flex items-center gap-2 bg-indigo px-3 py-3 text-chalk">
+    <header className="flex items-center gap-2 bg-slate px-3 py-2 text-chalk">
       {onBack ? (
-        <button type="button" className="tap grid place-items-center rounded-2xl px-3 text-[28px]" onClick={onBack} aria-label="Back">
+        <button type="button" className="tap grid place-items-center rounded-[10px] px-3 text-[26px]" onClick={onBack} aria-label="Back">
           ←
         </button>
       ) : null}
-      <h1 className="text-[26px] font-bold leading-none">{title}</h1>
+      <h1 className="text-[22px] font-bold leading-none">{title}</h1>
     </header>
   );
 }
@@ -89,21 +89,22 @@ export function BigButton({
 }: {
   children: ReactNode;
   onClick?: () => void;
-  tone?: "indigo" | "marigold" | "paper" | "leaf";
+  tone?: "indigo" | "marigold" | "paper" | "leaf" | "red";
   testId?: string;
 }) {
   const tones = {
     indigo: "bg-indigo text-chalk",
-    marigold: "bg-marigold text-ink",
-    paper: "border-2 border-indigo bg-paper text-ink",
+    marigold: "border-[1.5px] border-indigo bg-transparent text-indigo",
+    paper: "border-[1.5px] border-indigo bg-transparent text-indigo",
     leaf: "bg-leaf text-chalk",
+    red: "border-[1.5px] border-redpen bg-transparent text-redpen",
   };
   return (
     <button
       type="button"
       data-testid={testId}
       onClick={onClick}
-      className={`tap flex w-full items-center justify-center gap-3 rounded-2xl px-4 text-left text-[20px] font-semibold ${tones[tone]}`}
+      className={`tap flex w-full items-center justify-center gap-3 rounded-[10px] px-4 text-left text-[19px] font-semibold ${tones[tone]}`}
     >
       {children}
     </button>
@@ -115,36 +116,42 @@ export function WisprField({
   onChange,
   example,
   testId = "wispr-field",
+  autoFocus = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   example?: string;
   testId?: string;
+  autoFocus?: boolean;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    ref.current?.focus();
-  }, []);
+    if (autoFocus) ref.current?.focus({ preventScroll: true });
+  }, [autoFocus]);
   return (
     <label className="block">
-      <span className="flex items-center gap-2 text-[18px] font-semibold text-indigo">
-        <IconMic /> Speak with Wispr Flow
+      <span className="flex items-center gap-1 text-[16px] font-semibold text-indigo">
+        <span className="h-5 w-5 [&>svg]:h-5 [&>svg]:w-5">
+          <IconMic />
+        </span>
+        Say or type it
       </span>
       <textarea
         ref={ref}
         data-testid={testId}
         value={value}
+        rows={3}
+        placeholder={example ? (example.startsWith("Try:") ? example : `Try: ${example}`) : undefined}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-2 min-h-[132px] w-full rounded-2xl border-2 border-indigo bg-white px-4 py-3 text-[20px] leading-snug text-ink"
+        className="mt-1 w-full resize-y rounded-[10px] border-[1.5px] border-indigo bg-white px-3 py-2 text-[19px] leading-snug text-ink placeholder:text-ink/60"
       />
-      {example ? <span className="mt-2 block text-[16px] leading-snug text-ink/70">{example}</span> : null}
     </label>
   );
 }
 
 export function SpeakerButton({ onClick, label = "Hear it" }: { onClick: () => void; label?: string }) {
   return (
-    <button type="button" onClick={onClick} className="tap inline-flex items-center gap-2 rounded-2xl bg-marigold px-4 text-[18px] font-semibold text-ink">
+    <button type="button" onClick={onClick} className="tap inline-flex items-center gap-2 rounded-[10px] border-[1.5px] border-indigo px-4 text-[18px] font-semibold text-indigo">
       <IconSpeaker /> {label}
     </button>
   );
@@ -192,12 +199,12 @@ export function MicRing({
     <div className="flex flex-col items-center gap-2">
       <button type="button" onClick={onPress} className="relative grid h-28 w-28 place-items-center" aria-label="Stop listening" data-testid="mic">
         <svg viewBox="0 0 100 100" className="absolute h-28 w-28 -rotate-90">
-          <circle cx="50" cy="50" r={radius} stroke="#E39B00" strokeOpacity="0.35" strokeWidth="8" fill="none" />
+          <circle cx="50" cy="50" r={radius} stroke="#CBD8EF" strokeWidth="8" fill="none" />
           <circle
             cx="50"
             cy="50"
             r={radius}
-            stroke="#E39B00"
+            stroke="#1F2F8F"
             strokeWidth="8"
             fill="none"
             strokeLinecap="round"
@@ -218,13 +225,13 @@ export function Plant({ stage }: { stage: number }) {
   const grow = Math.min(3, Math.max(0, stage));
   return (
     <svg viewBox="0 0 120 140" className="mx-auto h-40 w-36" aria-hidden="true">
-      <ellipse cx="60" cy="124" rx="28" ry="8" fill="#E39B00" opacity="0.8" />
-      {grow >= 1 ? <path d="M60 120 C58 90 58 70 60 48" stroke="#0F6B38" strokeWidth="4" fill="none" /> : null}
+      <ellipse cx="60" cy="124" rx="28" ry="8" fill="#CBD8EF" />
+      {grow >= 1 ? <path d="M60 120 C58 90 58 70 60 48" stroke="#1E7A48" strokeWidth="4" fill="none" /> : null}
       {grow >= 1 ? <ellipse cx="60" cy="112" rx="7" ry="5" fill="#C48A2A" /> : <ellipse cx="60" cy="118" rx="6" ry="4" fill="#C48A2A" />}
-      {grow >= 2 ? <path d="M60 78 C40 70 36 52 48 48 C44 66 54 74 60 78" fill="#0F6B38" /> : null}
-      {grow >= 2 ? <path d="M60 70 C82 60 88 44 74 40 C78 58 68 66 60 70" fill="#146B38" /> : null}
-      {grow >= 3 ? <circle cx="60" cy="36" r="12" fill="#E39B00" /> : null}
-      {grow >= 3 ? <circle cx="60" cy="36" r="5" fill="#FFF3D6" /> : null}
+      {grow >= 2 ? <path d="M60 78 C40 70 36 52 48 48 C44 66 54 74 60 78" fill="#1E7A48" /> : null}
+      {grow >= 2 ? <path d="M60 70 C82 60 88 44 74 40 C78 58 68 66 60 70" fill="#1E7A48" /> : null}
+      {grow >= 3 ? <circle cx="60" cy="36" r="12" fill="#C8323A" /> : null}
+      {grow >= 3 ? <circle cx="60" cy="36" r="5" fill="#F7F9FD" /> : null}
     </svg>
   );
 }
@@ -271,32 +278,36 @@ export function ReadingPane({
   return (
     <div data-testid="reading" lang={lang}>
       {nudgeText ? (
-        <p data-testid="nudge" className="mb-3 rounded-2xl bg-marigold px-4 py-3 text-[20px] font-semibold leading-snug">
+        <p data-testid="nudge" className="mb-3 rounded-[4px] border-l-4 border-marigold bg-white px-3 py-2 text-[19px] font-semibold leading-snug">
           {nudgeText}
         </p>
       ) : null}
-      <div className="space-y-3 text-left text-[28px] leading-snug">
+      <div className="page text-left text-[28px]">
         {lines.map((line, lineIndex) => (
-          <p
-            key={lineIndex}
-            ref={lineIndex === current ? lineRef : undefined}
-            className={lineIndex === current ? "rounded-2xl bg-marigold/25 px-2 py-1" : "px-2"}
-          >
-            {line.map((token, index) => {
-              const heard = token.status === "correct" || token.status === "selfCorrected";
-              return (
-                <span key={index} className={heard ? "text-leaf" : "text-ink"}>
+          <p key={lineIndex} ref={lineIndex === current ? lineRef : undefined} className={lineIndex === current ? "bg-indigo/5" : ""}>
+            {line.map((token, index) => (
+              <span key={index}>
+                {/* live alignment is noisy mid-read: only mark what was heard; red pen waits for the teacher card */}
+                <span className={`w ${token.status === "correct" || token.status === "selfCorrected" ? markClass(token.status) : ""}`}>
                   {token.word}
                   {token.punct}
-                  {index < line.length - 1 ? " " : ""}
                 </span>
-              );
-            })}
+                {index < line.length - 1 ? " " : ""}
+              </span>
+            ))}
           </p>
         ))}
       </div>
     </div>
   );
+}
+
+export function markClass(status: AlignedToken["status"]): string {
+  if (status === "correct") return "mk-ok";
+  if (status === "substituted") return "mk-sub";
+  if (status === "skipped") return "mk-skip";
+  if (status === "selfCorrected") return "mk-self";
+  return "";
 }
 
 function groupAligned(tokens: AlignedToken[]): AlignedToken[][] {
@@ -318,4 +329,13 @@ export function DiagnosisIcon({ name }: { name: string }) {
   if (name === "speed") return <IconHare />;
   if (name === "phrasing") return <IconSign />;
   return <IconAsk />;
+}
+
+export function Mark({ kind }: { kind: "ok" | "no" | "open" }) {
+  const color = kind === "ok" ? "#1E7A48" : "#C8323A";
+  return (
+    <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {kind === "ok" ? <path d="M4 11l4 4 8-9" /> : kind === "no" ? <path d="M5 5l10 10M15 5L5 15" /> : <circle cx="10" cy="10" r="6" />}
+    </svg>
+  );
 }

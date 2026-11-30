@@ -4,12 +4,15 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: "#1C1408",
-        paper: "#FFF3D6",
-        indigo: "#24306E",
-        marigold: "#E39B00",
-        leaf: "#0F6B38",
-        chalk: "#F4EFE4",
+        ink: "#1A1F2E",
+        paper: "#F7F9FD",
+        indigo: "#1F2F8F",
+        marigold: "#C98A00",
+        leaf: "#1E7A48",
+        chalk: "#EEF2EA",
+        rule: "#CBD8EF",
+        redpen: "#C8323A",
+        slate: "#22302A",
       },
       fontFamily: {
         anek: ['"Anek Latin"', '"Anek Kannada"', '"Anek Devanagari"', "sans-serif"],

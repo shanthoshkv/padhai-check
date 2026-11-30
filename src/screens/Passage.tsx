@@ -26,18 +26,18 @@ export function PassageScreen() {
   return (
     <main>
       <Top title="New passage" onBack={() => go("#/class")} />
-      <div className="grid gap-4 px-4 py-4">
+      <div className="grid gap-4 pl-14 pr-4 py-4">
         <WisprField value={text} onChange={setText} example="Dictate the passage, with commas and full stops." testId="passage-field" />
         <div className="grid grid-cols-3 gap-2">
           {LANGS.map((item) => (
-            <button key={item.id} type="button" className={`tap rounded-2xl border-2 text-[18px] font-semibold ${lang === item.id ? "border-marigold bg-marigold/20" : "border-indigo/30"}`} onClick={() => setLang(item.id)}>
+            <button key={item.id} type="button" className={`tap rounded-[10px] border-[1.5px] text-[18px] font-semibold ${lang === item.id ? "border-indigo bg-indigo text-chalk" : "border-indigo/40"}`} onClick={() => setLang(item.id)}>
               {item.label}
             </button>
           ))}
         </div>
         <div className="grid grid-cols-2 gap-2">
           {LEVELS.map((item) => (
-            <button key={item} type="button" className={`tap rounded-2xl border-2 text-[16px] font-semibold ${level === item ? "border-marigold bg-marigold/20" : "border-indigo/30"}`} onClick={() => setLevel(item)}>
+            <button key={item} type="button" className={`tap rounded-[10px] border-[1.5px] text-[16px] font-semibold ${level === item ? "border-indigo bg-indigo text-chalk" : "border-indigo/40"}`} onClick={() => setLevel(item)}>
               {LEVEL_NAME[item]}
             </button>
           ))}
@@ -87,7 +87,7 @@ export function VariantsScreen() {
   return (
     <main>
       <Top title="Sound pairs" onBack={() => go("#/class")} />
-      <div className="grid gap-4 px-4 py-4">
+      <div className="grid gap-4 pl-14 pr-4 py-4">
         <p className="text-[18px] leading-snug">Say a pair the way you hear it. Ba aur da. ಶ ಮತ್ತು ಸ.</p>
         <WisprField value={text} onChange={setText} example="ba aur da" testId="variant-field" />
         <BigButton

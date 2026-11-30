@@ -304,12 +304,13 @@ export function Assess() {
       {step === "command" ? (
         <>
           <Top title="Start a check" onBack={() => go("#/class")} />
-          <div className="grid gap-4 px-4 py-4">
+          <div className="grid gap-4 pl-14 pr-4 py-4">
             <WisprField
               value={text}
               onChange={setText}
               example="Try: 3B, Ravi ka story test start karo"
               testId="command-field"
+              autoFocus
             />
             <button
               type="button"
@@ -319,13 +320,13 @@ export function Assess() {
               3B, Ravi ka story test start karo
             </button>
             <div className="grid grid-cols-3 gap-2" data-testid="command-chips">
-              <CommandChip label="Class" value={parsed.classId ? parsed.classId.toUpperCase() : "…"} on={Boolean(parsed.classId)} />
+              <CommandChip label="Class" value={parsed.classId ? parsed.classId.toUpperCase() : "—"} on={Boolean(parsed.classId)} />
               <CommandChip
                 label="Child"
-                value={parsed.students.length === 1 ? parsed.students[0].name : "…"}
+                value={parsed.students.length === 1 ? parsed.students[0].name : "—"}
                 on={parsed.students.length === 1}
               />
-              <CommandChip label="Level" value={parsed.level ? LEVEL_NAME[parsed.level] : "…"} on={Boolean(parsed.level)} />
+              <CommandChip label="Level" value={parsed.level ? LEVEL_NAME[parsed.level] : "—"} on={Boolean(parsed.level)} />
             </div>
             {text && !parsed.ready ? (
               <p className="text-[18px] leading-snug">
@@ -364,14 +365,14 @@ export function Assess() {
       {step === "pick" ? (
         <>
           <Top title="Demo reading" onBack={() => (homeStudent ? go("#/home") : setStep("command"))} />
-          <div className="grid gap-3 px-4 py-4">
+          <div className="grid gap-3 pl-14 pr-4 py-4">
             <p className="text-[18px] leading-snug">Pick a recorded child. The check uses their timing, not the room.</p>
             {DEMOS.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 data-testid={`demo-${item.id}`}
-                className={`tap rounded-2xl border-2 px-4 text-left ${demo === item.id ? "border-marigold bg-marigold/20" : "border-indigo"}`}
+                className={`tap rounded-[10px] border-[1.5px] px-4 text-left ${demo === item.id ? "border-indigo bg-indigo text-chalk" : "border-indigo"}`}
                 onClick={() => setDemo(item.id)}
               >
                 <span className="block text-[20px] font-semibold">{item.label}</span>
@@ -391,7 +392,7 @@ export function Assess() {
       ) : null}
 
       {step === "noise" ? (
-        <section className="grid min-h-screen place-items-center px-4 py-8 text-center" data-testid="noise">
+        <section className="grid min-h-screen place-items-center pl-14 pr-4 py-8 text-center" data-testid="noise">
           {micError ? (
             <div className="grid gap-4">
               <p className="text-[28px] font-bold leading-tight">{micError}</p>
@@ -444,7 +445,7 @@ export function Assess() {
       ) : null}
 
       {step === "question" && passage && student ? (
-        <section className="grid gap-4 px-4 py-8" data-testid="question">
+        <section className="grid gap-4 pl-14 pr-4 py-8" data-testid="question">
           <p className="text-[18px] font-semibold text-indigo">Question {qIndex + 1}</p>
           <p className="text-[28px] font-bold leading-snug" lang={student.lang}>
             {passage.questions?.[qIndex]?.prompt}
@@ -485,9 +486,9 @@ export function Assess() {
 
 function CommandChip({ label, value, on }: { label: string; value: string; on: boolean }) {
   return (
-    <div className={`rounded-2xl px-2 py-2 ${on ? "bg-marigold/30" : "bg-white"}`}>
+    <div className={`rounded-[4px] border-b-2 px-2 py-1 ${on ? "border-indigo" : "border-rule"}`}>
       <p className="text-[14px] font-semibold text-indigo">{label}</p>
-      <p className="truncate text-[18px] font-bold leading-tight">{value}</p>
+      <p className={`truncate text-[18px] leading-tight ${on ? "font-bold" : "text-ink/60"}`}>{value}</p>
     </div>
   );
 }
@@ -512,7 +513,7 @@ function Confirm({
   onNo: () => void;
 }) {
   return (
-    <section className="grid gap-3 rounded-3xl bg-white p-4" data-testid="confirm">
+    <section className="grid gap-3 rounded-[4px] border border-rule bg-white p-4" data-testid="confirm">
       <div className="grid grid-cols-3 gap-2">
         <CommandChip label="Class" value="3B" on />
         <CommandChip label="Child" value={student.name} on />
@@ -524,7 +525,7 @@ function Confirm({
             <button
               key={item.id}
               type="button"
-              className={`tap rounded-2xl border-2 px-3 text-left text-[18px] ${item.id === passageId ? "border-marigold" : "border-indigo/30"}`}
+              className={`tap rounded-[10px] border-[1.5px] px-3 text-left text-[18px] ${item.id === passageId ? "border-indigo bg-indigo text-chalk" : "border-indigo/40"}`}
               onClick={() => onPickPassage(item.id)}
             >
               {item.title}
@@ -534,10 +535,10 @@ function Confirm({
         </div>
       ) : null}
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" data-testid="confirm-yes" className="tap rounded-2xl bg-leaf text-[32px] text-chalk" onClick={onYes} aria-label="Yes, start">
+        <button type="button" data-testid="confirm-yes" className="tap rounded-[10px] bg-leaf text-[32px] text-chalk" onClick={onYes} aria-label="Yes, start">
           ✓
         </button>
-        <button type="button" data-testid="confirm-no" className="tap rounded-2xl bg-indigo text-[32px] text-chalk" onClick={onNo} aria-label="No, clear">
+        <button type="button" data-testid="confirm-no" className="tap rounded-[10px] bg-indigo text-[32px] text-chalk" onClick={onNo} aria-label="No, clear">
           ✗
         </button>
       </div>
@@ -576,7 +577,7 @@ function ChildResult({
   if (attempt.comprehension !== null) skills.push({ label: "Story", ratio: attempt.comprehension });
 
   return (
-    <section className="grid gap-4 px-4 py-6" data-testid="child-result">
+    <section className="grid gap-4 pl-14 pr-4 py-6" data-testid="child-result">
       {attempt.unclear ? (
         <>
           <h2 className="text-[36px] font-bold leading-tight">Unclear audio — retest</h2>
@@ -602,7 +603,7 @@ function ChildResult({
           </p>
           <SpeakerButton onClick={() => void speak(line, student.lang)} />
           {home ? (
-            <div className="rounded-3xl bg-indigo px-4 py-5 text-chalk" data-testid="parent-line">
+            <div className="rounded-[4px] bg-indigo px-4 py-5 text-chalk" data-testid="parent-line">
               <p className="text-[64px] font-bold leading-none">{stats.words}</p>
               <p className="mt-1 text-[28px] font-semibold">{stats.delta >= 0 ? `+${stats.delta}` : stats.delta}</p>
               <p className="mt-3 text-[22px] leading-snug" lang={student.lang}>
@@ -615,7 +616,7 @@ function ChildResult({
             </div>
           ) : null}
           <BigButton
-            tone="marigold"
+            tone="paper"
             onClick={() => go(`#/practice/${student.id}?mode=${attempt.diagnosis ?? "decoding"}`)}
           >
             {practiseStops ? "Practise the stops" : `Practise ${attempt.practiceWord}`}

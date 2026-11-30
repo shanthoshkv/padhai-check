@@ -22,7 +22,7 @@ export function Practice({ id }: { id?: string }) {
     return (
       <main>
         <Top title="Practice" onBack={() => go("#/class")} />
-        <div className="grid gap-2 px-4 py-4">
+        <div className="grid gap-2 pl-14 pr-4 py-4">
           {db.students.map((student) => (
             <BigButton key={student.id} tone="paper" onClick={() => go(`#/practice/${student.id}`)}>
               <span lang={student.lang}>{student.name}</span>
@@ -50,13 +50,13 @@ function PracticeFor({ student }: { student: Student }) {
   return (
     <main data-testid="practice">
       <Top title={child ? student.name : "Practice"} onBack={() => go(child ? `#/home/${student.id}` : `#/student/${student.id}`)} />
-      <div className="grid gap-4 px-4 py-4">
+      <div className="grid gap-4 pl-14 pr-4 py-4">
         <div className="grid grid-cols-2 gap-2">
           {MODES.map((item) => (
             <button
               key={item}
               type="button"
-              className={`tap rounded-2xl border-2 px-2 text-[16px] font-semibold ${mode === item ? "border-marigold bg-marigold/25" : "border-indigo/30"}`}
+              className={`tap rounded-[10px] border-[1.5px] px-2 text-[16px] font-semibold ${mode === item ? "border-indigo bg-indigo text-chalk" : "border-indigo/40"}`}
               onClick={() => setMode(item)}
             >
               {DIAGNOSIS_NAME[item]}
@@ -107,7 +107,7 @@ function Decoding({ words, student, demo }: { words: string[]; student: Student;
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         {parts.map((part) => (
-          <button key={part} type="button" className="tap rounded-2xl bg-indigo px-4 text-[22px] font-semibold text-chalk" onClick={() => void speak(part, lang)}>
+          <button key={part} type="button" className="tap rounded-[10px] bg-indigo px-4 text-[22px] font-semibold text-chalk" onClick={() => void speak(part, lang)}>
             {part}
           </button>
         ))}
@@ -155,7 +155,7 @@ function Decoding({ words, student, demo }: { words: string[]; student: Student;
       ) : null}
       {line ? (
         <BigButton
-          tone="marigold"
+          tone="paper"
           onClick={() => {
             setLine("");
             setIndex((current) => current + 1);
@@ -360,7 +360,7 @@ function Echo({
       </BigButton>
       {(stopLit || yieldLit) && index < sentences.length - 1 ? (
         <BigButton
-          tone="marigold"
+          tone="paper"
           onClick={() => {
             setStopLit(false);
             setYieldLit(false);
@@ -429,7 +429,7 @@ function Understand({ student, demo }: { student: Student; demo: boolean }) {
       </BigButton>
       {ratio !== null && index < items.length - 1 ? (
         <BigButton
-          tone="marigold"
+          tone="paper"
           onClick={() => {
             setRatio(null);
             setIndex((current) => current + 1);

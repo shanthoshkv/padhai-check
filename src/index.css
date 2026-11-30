@@ -20,8 +20,8 @@ body,
 
 body {
   margin: 0;
-  background: #24306e;
-  color: #1c1408;
+  background: #f7f9fd;
+  color: #1a1f2e;
   font-family: "Anek Latin", "Anek Kannada", "Anek Devanagari", sans-serif;
 }
 
@@ -40,13 +40,143 @@ a {
 }
 
 :focus-visible {
-  outline: 3px solid #e39b00;
+  outline: 2px solid #1f2f8f;
   outline-offset: 2px;
 }
 
 .tap {
-  min-height: 56px;
-  min-width: 56px;
+  min-height: 48px;
+  min-width: 48px;
+}
+
+/* ruled exercise book: red margin at 40px, rules every 32px */
+.notebook {
+  background:
+    linear-gradient(90deg, transparent 39px, #c8323a 39px, #c8323a 41px, transparent 41px),
+    repeating-linear-gradient(to bottom, transparent 0 31px, #cbd8ef80 31px 32px);
+  background-color: #f7f9fd;
+}
+
+.row {
+  position: relative;
+  min-height: 52px;
+  border-bottom: 1px solid #cbd8ef;
+  background: #f7f9fd;
+}
+
+.gutter {
+  position: absolute;
+  left: -44px;
+  top: 0;
+  bottom: 0;
+  width: 40px;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* reading passage: a notebook page marked with a teacher's pen */
+.page {
+  border: 1px solid #cbd8ef;
+  border-radius: 4px;
+  padding: 0 12px 0 52px;
+  line-height: 46px;
+  background:
+    linear-gradient(90deg, transparent 39px, #c8323a 39px, #c8323a 41px, transparent 41px),
+    repeating-linear-gradient(to bottom, transparent 0 45px, #cbd8ef 45px 46px);
+  background-color: #fff;
+}
+
+.w {
+  position: relative;
+  display: inline-block;
+  line-height: 1.2;
+  padding: 0 0.2em;
+  margin: 0 0.04em;
+}
+
+.mk-ok {
+  text-decoration: underline;
+  text-decoration-color: #1e7a48;
+  text-decoration-thickness: 2.5px;
+  text-underline-offset: 5px;
+  animation: pen-wipe 180ms ease-out;
+}
+
+.mk-ok::after {
+  content: "";
+  position: absolute;
+  right: -0.15em;
+  top: -0.2em;
+  width: 0.3em;
+  height: 0.5em;
+  border: solid #1e7a48;
+  border-width: 0 2.5px 2.5px 0;
+  rotate: 40deg;
+}
+
+.mk-sub {
+  border: 2px solid #c8323a;
+  border-radius: 50%;
+  padding: 0.08em 0.4em;
+  rotate: -2deg;
+  animation: pen-circle 180ms ease-out;
+}
+
+.w:nth-child(even).mk-sub {
+  rotate: 2.5deg;
+}
+
+.mk-skip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -0.45em;
+  width: 0.35em;
+  height: 0.35em;
+  margin-left: -0.17em;
+  border: solid #c8323a;
+  border-width: 2.5px 0 0 2.5px;
+  rotate: 45deg;
+  animation: pen-wipe 180ms ease-out;
+}
+
+.mk-self {
+  text-decoration: line-through;
+  text-decoration-color: #c8323a;
+  text-decoration-thickness: 2px;
+  animation: pen-wipe 180ms ease-out;
+}
+
+.mk-self::after {
+  content: "ok";
+  position: absolute;
+  right: -0.6em;
+  top: -0.6em;
+  font-size: 0.45em;
+  font-weight: 700;
+  color: #1e7a48;
+}
+
+@keyframes pen-wipe {
+  from {
+    clip-path: inset(-20% 100% -20% 0);
+  }
+  to {
+    clip-path: inset(-20% -20% -20% 0);
+  }
+}
+
+@keyframes pen-circle {
+  from {
+    scale: 0.8;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
 }
 
 @keyframes mic-pulse {
@@ -64,7 +194,11 @@ a {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mic-pulse {
+  .mic-pulse,
+  .mk-ok,
+  .mk-sub,
+  .mk-skip::after,
+  .mk-self {
     animation: none;
   }
 }
@@ -83,6 +217,10 @@ a {
 
 @media print {
   body {
+    background: white;
+  }
+
+  .notebook {
     background: white;
   }
 

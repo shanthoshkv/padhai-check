@@ -8,7 +8,7 @@ import { addNote, replaceAttempt } from "../storage";
 import { useStore } from "../store";
 import type { AlignedToken } from "../types";
 import { DIAGNOSIS_NAME, LEVEL_NAME } from "../types";
-import { BigButton, SpeakerButton, Top, WisprField } from "../ui";
+import { BigButton, SpeakerButton, Top, WisprField, markClass } from "../ui";
 import { speak } from "../speech/tts";
 
 export function TeacherCard({ id }: { id: string }) {
@@ -65,7 +65,7 @@ export function TeacherCard({ id }: { id: string }) {
   return (
     <main data-testid="teacher-card" className="pb-8">
       <Top title={student.name} onBack={() => go(`#/student/${student.id}`)} />
-      <div className="grid gap-4 px-4 py-4">
+      <div className="grid gap-4 pl-14 pr-4 py-4">
         {attempt.unclear ? (
           <p className="text-[28px] font-bold">Unclear audio — retest</p>
         ) : (
@@ -91,7 +91,7 @@ export function TeacherCard({ id }: { id: string }) {
           </>
         )}
 
-        <div className="flex flex-wrap gap-2" data-testid="passage-map">
+        <div className="page flex flex-wrap items-baseline gap-x-1 text-[24px]" data-testid="passage-map">
           {attempt.alignment.map((token, index) => (
             <WordChip key={index} token={token} active={active === index} onClick={() => setPick(index)} />
           ))}
@@ -116,7 +116,7 @@ export function TeacherCard({ id }: { id: string }) {
         ) : null}
 
         {pick !== null && attempt.alignment[pick] ? (
-          <div className="grid gap-2 rounded-3xl bg-white p-3">
+          <div className="grid gap-2 rounded-[4px] border border-rule bg-white p-3">
             <p className="text-[20px] font-semibold" lang={student.lang}>
               {attempt.alignment[pick].word}
             </p>
@@ -133,7 +133,7 @@ export function TeacherCard({ id }: { id: string }) {
               Skipped
             </BigButton>
             <BigButton
-              tone="marigold"
+              tone="red"
               onClick={() => update((current) => replaceAttempt(current, applyOverride(attempt, pick, "substituted", passage)))}
             >
               A different word
@@ -202,7 +202,7 @@ export function TeacherCard({ id }: { id: string }) {
           </ul>
         </section>
         <SpeakerButton label="Hear the level" onClick={() => void speak(`${student.name}. ${LEVEL_NAME[attempt.levelAssigned]}.`, student.lang)} />
-        <BigButton tone="marigold" onClick={() => go(`#/practice/${student.id}?mode=${attempt.diagnosis ?? "decoding"}`)}>
+        <BigButton tone="indigo" onClick={() => go(`#/practice/${student.id}?mode=${attempt.diagnosis ?? "decoding"}`)}>
           Give practice
         </BigButton>
       </div>
@@ -212,31 +212,23 @@ export function TeacherCard({ id }: { id: string }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-white px-3 py-3">
-      <dt className="text-[16px] leading-tight">{label}</dt>
+    <div className="border-b border-rule py-2">
+      <dt className="text-[15px] leading-tight text-ink/80">{label}</dt>
       <dd className="text-[28px] font-bold leading-none text-indigo">{value}</dd>
     </div>
   );
 }
 
 function WordChip({ token, active, onClick }: { token: AlignedToken; active: boolean; onClick: () => void }) {
-  const mark =
-    token.status === "substituted"
-      ? "underline decoration-indigo decoration-2"
-      : token.status === "skipped"
-        ? "underline decoration-dotted"
-        : token.status === "unread"
-          ? "opacity-40"
-          : "";
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`tap rounded-2xl px-3 text-[20px] ${mark} ${active ? "bg-marigold" : "bg-white"}`}
+      className={`w tap ${markClass(token.status)} ${token.status === "unread" ? "opacity-50" : ""} ${active ? "bg-indigo/10" : ""}`}
+      style={{ lineHeight: 1.2 }}
     >
       {token.hesitationBefore && token.status !== "unread" ? "⋯ " : ""}
       {token.word}
-      {token.status === "selfCorrected" ? "↩" : ""}
       {token.punct}
       {token.punct && token.pauseHit === false ? "⏸" : ""}
     </button>

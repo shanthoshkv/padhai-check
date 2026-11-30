@@ -43,12 +43,12 @@ export function App() {
   else if (route.name === "report") screen = <ReportScreen />;
 
   return (
-    <div className="min-h-screen bg-indigo text-ink">
-      <div key={generation} className={`mx-auto min-h-screen w-full max-w-[480px] bg-paper ${hideNav ? "" : "pb-24"}`}>
+    <div className="min-h-screen bg-paper text-ink">
+      <div key={generation} className={`mx-auto min-h-screen w-full max-w-[640px] border-x border-rule notebook ${hideNav ? "" : "pb-24"}`}>
         {screen}
       </div>
       {hideNav ? null : (
-        <nav className="no-print fixed bottom-0 left-1/2 grid w-full max-w-[480px] -translate-x-1/2 grid-cols-3 bg-indigo text-chalk">
+        <nav className="no-print fixed bottom-0 left-1/2 grid w-full max-w-[640px] -translate-x-1/2 grid-cols-3 bg-slate text-chalk">
           <NavButton hash="#/class" label="Class">
             <IconHouse />
           </NavButton>
@@ -67,9 +67,9 @@ export function App() {
 function NavButton({ hash, label, children }: { hash: string; label: string; children: React.ReactNode }) {
   const on = location.hash.startsWith(hash);
   return (
-    <button type="button" className={`tap flex flex-col items-center justify-center gap-1 text-[14px] font-semibold ${on ? "bg-white/10" : ""}`} onClick={() => go(hash)}>
+    <button type="button" className="tap flex flex-col items-center justify-center gap-1 pb-1 text-[14px] font-semibold" onClick={() => go(hash)} aria-current={on ? "page" : undefined}>
       {children}
-      {label}
+      <span className={`border-b-2 ${on ? "border-chalk" : "border-transparent"}`}>{label}</span>
     </button>
   );
 }
