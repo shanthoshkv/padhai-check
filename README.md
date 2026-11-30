@@ -4,6 +4,8 @@ A voice-first reading assessment for India's classrooms. A child reads a passage
 
 **Live:** https://padhai-check.vercel.app
 
+**Demo video:** https://youtu.be/7ACbwNd67xs
+
 Everything runs in the browser. There is no server and no API key, and the class data stays on the device.
 
 ## Run it

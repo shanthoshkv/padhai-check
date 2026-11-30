@@ -7,3 +7,5 @@ dist/
 
 .vercel
 .playwright-mcp/
+*.mp4
+*.srt
