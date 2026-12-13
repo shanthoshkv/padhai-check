@@ -6,7 +6,7 @@ import { loadClip } from "../speech/audioStore";
 import { canSpeak } from "../speech/tts";
 import type { Attempt, Lang } from "../types";
 import { nipunTarget } from "../score/aser";
-import { encodeParent } from "../parentlink";
+import { encodeParent, parentTip } from "../parentlink";
 import { aserLine } from "../score/aser";
 import { go } from "../router";
 import { latestCheck } from "../storage";
@@ -176,11 +176,7 @@ export function Student({ id }: { id: string }) {
   const practices = db.practices.filter((item) => item.studentId === id);
   const checks = attempts.filter((a) => a.source !== "practice" && !a.unclear).reverse();
   const shareLink = () => {
-    const tip = latest?.practiceWord
-      ? `Read aloud together for 10 minutes. Practise the word "${latest.practiceWord}" until it is easy.`
-      : student.problemSounds.length
-      ? `Read aloud together for 10 minutes. Practise the sounds: ${student.problemSounds.join(", ")}.`
-      : "Read aloud together for 10 minutes every day.";
+    const tip = parentTip(latest?.practiceWord, student.problemSounds);
     const d = encodeParent({
       n: student.name.split(" ")[0],
       l: student.lang,

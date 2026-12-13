@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { parseHash, go, type Route } from "./router";
 import { Assess } from "./screens/Assess";
 import { Dashboard } from "./screens/Dashboard";
@@ -9,19 +9,21 @@ import { ReportScreen } from "./screens/Report";
 import { Practice } from "./screens/Practice";
 import { Student } from "./screens/Student";
 import { TeacherCard } from "./screens/TeacherCard";
-import { School } from "./screens/School";
-import { District } from "./screens/District";
-import { Content } from "./screens/Content";
-import { Curriculum } from "./screens/Curriculum";
-import { Benchmark } from "./screens/Benchmark";
-import { Parent } from "./screens/Parent";
-import { India } from "./screens/India";
-import { Mela } from "./screens/Mela";
-import { Self } from "./screens/Self";
-import { Numeracy } from "./screens/Numeracy";
 import { useT } from "./i18n";
 import { StatusBadge } from "./status";
 import { IconBook, IconHare, IconHouse } from "./ui";
+
+// Office/secondary screens load on demand; Launch, Dashboard and Assess stay eager for offline-first teacher flow.
+const School = lazy(() => import("./screens/School").then((m) => ({ default: m.School })));
+const District = lazy(() => import("./screens/District").then((m) => ({ default: m.District })));
+const Content = lazy(() => import("./screens/Content").then((m) => ({ default: m.Content })));
+const Curriculum = lazy(() => import("./screens/Curriculum").then((m) => ({ default: m.Curriculum })));
+const Benchmark = lazy(() => import("./screens/Benchmark").then((m) => ({ default: m.Benchmark })));
+const Parent = lazy(() => import("./screens/Parent").then((m) => ({ default: m.Parent })));
+const India = lazy(() => import("./screens/India").then((m) => ({ default: m.India })));
+const Mela = lazy(() => import("./screens/Mela").then((m) => ({ default: m.Mela })));
+const Self = lazy(() => import("./screens/Self").then((m) => ({ default: m.Self })));
+const Numeracy = lazy(() => import("./screens/Numeracy").then((m) => ({ default: m.Numeracy })));
 
 /** Office screens are used on a laptop or tablet, so they get a wide page and no phone nav. */
 const WIDE: Route["name"][] = ["school", "district", "curriculum", "benchmark", "india", "mela"];
@@ -77,7 +79,7 @@ export function App() {
     <div className="min-h-screen bg-paper text-ink" lang={lang}>
       <StatusBadge />
       <div key={generation} className={`mx-auto min-h-screen w-full border-x border-rule notebook ${hideNav ? "" : "pb-24"}`}>
-        {screen}
+        <Suspense fallback={<p className="p-6 text-[18px]">…</p>}>{screen}</Suspense>
       </div>
       {hideNav ? null : (
         <nav className="no-print fixed bottom-0 left-1/2 grid w-full -translate-x-1/2 grid-cols-3 bg-slate text-chalk">

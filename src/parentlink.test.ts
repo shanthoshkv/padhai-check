@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeParent, encodeParent, type ParentSummary } from "./parentlink";
+import { decodeParent, encodeParent, parentTip, type ParentSummary } from "./parentlink";
 
 const s: ParentSummary = { n: "ಅನ್ವಿ", l: "kn", c: [{ d: "2026-12-01T10:00:00Z", w: 42, a: 88, v: "Paragraph" }], s: "ASER level: Word", t: "Read aloud 10 min" };
 
@@ -11,5 +11,9 @@ describe("parentlink", () => {
   });
   it("garbage -> null", () => {
     for (const g of ["", "!!!", "abc", encodeParent({} as ParentSummary)]) expect(decodeParent(g)).toBeNull();
+  });
+  it("tip prefers practiceWord", () => {
+    expect(parentTip("ಕ್ಷೇತ್ರ", ["ಕ"])).toContain('"ಕ್ಷೇತ್ರ"');
+    expect(parentTip("", ["ಕ"])).toContain("sounds: ಕ");
   });
 });

@@ -581,10 +581,10 @@ function Confirm({
         </div>
       ) : null}
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" data-testid="confirm-yes" className="tap rounded-[10px] bg-leaf text-[32px] text-chalk" onClick={onYes} aria-label="Yes, start">
+        <button type="button" data-testid="confirm-yes" className="tap rounded-[10px] bg-leaf text-[32px] text-chalk" onClick={onYes} aria-label={t("Yes, start")}>
           ✓
         </button>
-        <button type="button" data-testid="confirm-no" className="tap rounded-[10px] bg-indigo text-[32px] text-chalk" onClick={onNo} aria-label="No, clear">
+        <button type="button" data-testid="confirm-no" className="tap rounded-[10px] bg-indigo text-[32px] text-chalk" onClick={onNo} aria-label={t("No, clear")}>
           ✗
         </button>
       </div>

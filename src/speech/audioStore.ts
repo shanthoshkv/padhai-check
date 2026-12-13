@@ -34,6 +34,11 @@ export async function deleteClip(id: string): Promise<void> {
 }
 
 export async function loadClip(id: string): Promise<Blob | undefined> {
+  if (id.startsWith("demo:")) {
+    // bundled hero clips live in public/audio; a miss falls back to speechSynthesis in the caller
+    const res = await fetch(`${import.meta.env.BASE_URL}audio/${id.slice(5)}`).catch(() => undefined);
+    return res?.ok && (res.headers.get("content-type") ?? "").startsWith("audio") ? res.blob() : undefined;
+  }
   const db = await openDb();
   const blob = await new Promise<Blob | undefined>((resolve, reject) => {
     const tx = db.transaction("clips", "readonly");

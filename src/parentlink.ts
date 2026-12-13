@@ -26,3 +26,10 @@ export function decodeParent(p: string): ParentSummary | null {
     return null;
   }
 }
+
+/** Parent practice tip: prefer the attempt's practiceWord, else problem sounds, else a generic line. */
+export function parentTip(practiceWord: string | undefined, problemSounds: string[]): string {
+  if (practiceWord) return `Read aloud together for 10 minutes. Practise the word "${practiceWord}" until it is easy.`;
+  if (problemSounds.length) return `Read aloud together for 10 minutes. Practise the sounds: ${problemSounds.join(", ")}.`;
+  return "Read aloud together for 10 minutes every day.";
+}
