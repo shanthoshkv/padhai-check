@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Padhai Check — pitch</title>
+<!-- Source for Padhai-Check-pitch.pdf (screenshots: class/student at 390px, india at 1280px, from vite preview). Rebuild:
+     chrome --headless=new --no-pdf-header-footer --print-to-pdf=Padhai-Check-pitch.pdf pitch/pitch.html -->
+<style>
+@font-face { font-family: Anek; font-weight: 400; src: url(../node_modules/@fontsource/anek-latin/files/anek-latin-latin-400-normal.woff2); }
+@font-face { font-family: Anek; font-weight: 600; src: url(../node_modules/@fontsource/anek-latin/files/anek-latin-latin-600-normal.woff2); }
+@font-face { font-family: Anek; font-weight: 700; src: url(../node_modules/@fontsource/anek-latin/files/anek-latin-latin-700-normal.woff2); }
+@font-face { font-family: Anek; font-weight: 800; src: url(../node_modules/@fontsource/anek-latin/files/anek-latin-latin-800-normal.woff2); }
+@font-face { font-family: AnekKn; font-weight: 700; src: url(../node_modules/@fontsource/anek-kannada/files/anek-kannada-kannada-700-normal.woff2); }
+
+:root { --navy: #232d6b; --gold: #e69c00; --brown: #9a6400; --cream: #fdf1d6; --ink: #1d1d1d; --muted: #6b6f8a; --rule: #e7dcb6; --ok-bg: #e5f1e6; --ok: #1f6b34; }
+@page { size: 297mm 210mm; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Anek, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { width: 297mm; height: 210mm; position: relative; overflow: hidden; background: var(--cream); padding: 40px 46px 40px 70px; page-break-after: always; display: flex; flex-direction: column; }
+.page:last-child { page-break-after: auto; }
+.page::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 24px; background: var(--gold); }
+.kicker { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: .22em; color: var(--brown); text-transform: uppercase; }
+h1 { font-size: 34px; line-height: 1.08; font-weight: 800; color: var(--navy); letter-spacing: -.02em; margin: 12px 0 16px; }
+h3 { font-size: 15px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+p, li { font-size: 12.5px; line-height: 1.55; }
+p + p { margin-top: 8px; }
+b { color: var(--navy); }
+.card { background: #fff; border-radius: 14px; padding: 18px 20px; }
+.foot { margin-top: auto; padding-top: 10px; display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.chip { display: inline-block; background: var(--cream); color: var(--navy); font-size: 11px; font-weight: 700; padding: 4px 11px; border-radius: 99px; margin: 0 5px 6px 0; }
+
+/* cover */
+.cover { padding: 0; flex-direction: row; }
+.cover .left { width: 61%; background: var(--navy); color: #fff; padding: 52px 52px 40px 70px; display: flex; flex-direction: column; }
+.cover .right { flex: 1; padding: 44px 34px 34px; display: flex; flex-direction: column; gap: 12px; }
+.cover .kn { font-family: AnekKn; color: var(--gold); font-size: 30px; margin-top: 40px; }
+.cover .title { font-size: 86px; font-weight: 800; line-height: .95; letter-spacing: -.03em; margin: 8px 0 22px; }
+.cover .lede { font-size: 16px; line-height: 1.6; color: #e9ebf5; max-width: 520px; }
+.cover .pills span { display: inline-block; border: 1px solid var(--gold); color: var(--gold); border-radius: 99px; padding: 3px 13px; font-size: 12px; font-weight: 700; margin: 18px 6px 0 0; }
+.cover .tag { margin-top: auto; font-size: 11px; font-weight: 700; letter-spacing: .14em; }
+.link { background: #fff; border-radius: 12px; border-bottom: 3px solid var(--gold); padding: 16px 18px; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.link .k { font-size: 9.5px; font-weight: 700; letter-spacing: .2em; color: var(--navy); }
+.link .u { font-size: 15.5px; font-weight: 700; margin: 3px 0 2px; }
+.link .d { font-size: 11px; color: var(--navy); }
+.run { background: var(--navy); color: #e9ebf5; border-radius: 12px; padding: 14px 18px; font-size: 11.5px; line-height: 1.55; }
+.run b { color: var(--gold); }
+
+/* problem */
+.big { font-size: 52px; font-weight: 800; color: var(--brown); line-height: 1; margin: 6px 0 6px; }
+.steps { list-style: none; }
+.steps li { display: grid; grid-template-columns: 36px 1fr; padding: 11px 0; border-bottom: 1px solid var(--rule); }
+.steps li:last-child { border: 0; }
+.steps li::before { content: attr(data-n); font-weight: 800; color: var(--gold); font-size: 15px; }
+
+/* who */
+.who .card { border-top: 7px solid var(--navy); }
+.band { background: var(--navy); color: #fff; border-radius: 14px; padding: 18px 24px; display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 0; }
+.band .n { font-size: 34px; font-weight: 800; line-height: 1; }
+.band .n span { color: var(--gold); }
+.band .l { font-size: 12px; color: #dfe2f0; margin-top: 4px; }
+
+/* screens */
+.shots { display: grid; grid-template-columns: 200px 200px 1fr; gap: 16px; align-items: start; }
+.shot img { width: 100%; border-radius: 12px; border: 1px solid #d9d2b8; display: block; }
+.shot.phone img { height: 400px; object-fit: cover; object-position: top; }
+.shot.wide img { height: auto; }
+.shot p { font-size: 11.5px; line-height: 1.45; margin-top: 8px; }
+.note { font-size: 11px; color: var(--muted); margin-top: 10px; }
+
+/* deps */
+.row { display: grid; grid-template-columns: 200px 1fr 300px; gap: 18px; align-items: center; background: #fff; border-radius: 12px; padding: 11px 16px; margin-bottom: 8px; }
+.row .name { font-weight: 700; color: var(--navy); font-size: 14px; }
+.row .name small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 600; }
+.row p { font-size: 11.5px; line-height: 1.5; }
+.row .fb { background: var(--ok-bg); color: var(--ok); font-weight: 700; font-size: 11px; line-height: 1.45; border-radius: 8px; padding: 8px 11px; }
+
+ul.dots { padding-left: 16px; }
+ul.dots li { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<section class="page cover">
+  <div class="left">
+    <div class="kicker" style="color:var(--gold)">Scaler × Wispr Flow Hackathon</div>
+    <div class="kn">ಪಢಾಯಿ ಚೆಕ್</div>
+    <div class="title">Padhai<br>Check</div>
+    <p class="lede">A one-minute, voice-first reading check. A government primary teacher hears every child read, in Kannada, Hindi or English, and learns what each one needs to practise next. The same checks roll up to the school, the district and the state.</p>
+    <div class="pills"><span>Decoding</span><span>Speed</span><span>Phrasing</span><span>Comprehension</span></div>
+    <div class="tag">INDIA RUNS ON VOICE</div>
+  </div>
+  <div class="right">
+    <div class="kicker" style="color:var(--navy)">Start here</div>
+    <div class="link"><div class="k">LIVE</div><div class="u">padhai-check.vercel.app</div><div class="d">Pick a role: teacher, parent, head teacher or district office. No login.</div></div>
+    <div class="link"><div class="k">CODE</div><div class="u">github.com/shanthoshkv/padhai-check</div><div class="d">Public. 82 automated tests.</div></div>
+    <div class="link"><div class="k">DEMO VIDEO</div><div class="u">youtu.be/7ACbwNd67xs</div><div class="d">The core check, under three minutes.</div></div>
+    <div class="run"><b>Run it.</b> docker compose up --build, then open port 3000. Demo mode is on by default, so the app starts with no microphone, no API key and no .env file.</div>
+  </div>
+</section>
+
+<!-- 01 PROBLEM -->
+<section class="page">
+  <div class="kicker"><span>Problem and solution</span><span>01</span></div>
+  <h1>1 in 5 Grade 3 children<br>can read a Grade 2 text</h1>
+  <div class="grid2" style="flex:1">
+    <div class="card">
+      <h3>Who has the problem</h3>
+      <div class="big">40+</div>
+      <p style="font-weight:700">children in one room. The teacher cannot sit beside each one every week.</p>
+      <p>ASER 2022 found that only about one in five Grade 3 children in India can read a Grade 2 text. Reading is learnt by reading aloud to someone who listens.</p>
+      <p>A written test hides the reason a child is behind. One child understands the story but cannot yet sound out letters. Another says the words fast but ignores full stops and cannot answer a question. They need different help. A parent who cannot read gets nothing from a mark sheet.</p>
+      <p>Above the classroom, block and district officers wait months for survey results, and cannot see which schools need help now.</p>
+    </div>
+    <div class="card">
+      <h3>How Padhai Check solves it</h3>
+      <ol class="steps">
+        <li data-n="01"><span><b>The teacher speaks one line,</b> in Hinglish if they like: “3B, Ravi ka story test start karo”. It works with Wispr Flow dictation or typing.</span></li>
+        <li data-n="02"><span><b>The child reads aloud for up to a minute.</b> Each word lights up as it is heard. Words correct per minute and pauses at punctuation are timed.</span></li>
+        <li data-n="03"><span><b>One diagnosis:</b> decoding, speed, phrasing or comprehension, from fixed, explainable rules on the phone. The teacher can correct any word.</span></li>
+        <li data-n="04"><span><b>The child</b> gets stars and one word to practise. <b>The teacher</b> gets the passage marked like a notebook. <b>The parent</b> gets a WhatsApp line or a progress link in their language.</span></li>
+        <li data-n="05"><span><b>The class page answers one question:</b> who needs me today, including children not heard this week. Class files merge into school and district views.</span></li>
+      </ol>
+    </div>
+  </div>
+  <div class="foot"><span>Padhai Check · Scaler × Wispr Flow</span><span>Problem and solution</span></div>
+</section>
+
+<!-- 02 WHO -->
+<section class="page who">
+  <div class="kicker"><span>Who it is for</span><span>02</span></div>
+  <h1>One check, read at every level.<br>A national primary system.</h1>
+  <div class="grid4">
+    <div class="card"><h3>Teacher</h3><p>Classes 1 to 5 in a government school. Runs the check by voice and reads the class page.</p></div>
+    <div class="card"><h3>Child, about 6 to 10</h3><p>Only reads aloud and taps large buttons. The screen never says “wrong” while they read.</p></div>
+    <div class="card"><h3>Parent</h3><p>May not read. Gets one spoken line, a WhatsApp note or a progress link in their language.</p></div>
+    <div class="card"><h3>Head teacher, block, district</h3><p>Merges class files into school and district views, in NIPUN and ASER terms, with data-quality flags.</p></div>
+  </div>
+  <div class="band">
+    <div><div class="n">10.2 <span>lakh</span></div><div class="l">government schools</div></div>
+    <div><div class="n">50.4 <span>lakh</span></div><div class="l">teachers in government schools</div></div>
+    <div><div class="n">10.8 <span>crore</span></div><div class="l">children enrolled in primary grades, all school types</div></div>
+  </div>
+  <div class="card grid2">
+    <div><h3>Where the numbers come from</h3><p><b>UDISE+ 2023-24.</b> The first pool is primary-grade teachers in government schools: a national system, not a single-school tool. Each new language is a set of passages, not a new app.</p></div>
+    <div><h3>&nbsp;</h3><p>Results map to <b>ASER</b> reading levels and the <b>NIPUN Bharat</b> fluency target, so officers read them in terms they already use. The same app also lets adult learners (ULLAS) and older students check their own reading.</p></div>
+  </div>
+  <div class="foot"><span>Padhai Check · Scaler × Wispr Flow</span><span>Who it is for</span></div>
+</section>
+
+<!-- 03 SCREENS -->
+<section class="page">
+  <div class="kicker"><span>What it looks like</span><span>03</span></div>
+  <h1>From one child’s minute<br>to the map of India.</h1>
+  <div class="shots">
+    <div class="shot phone"><img src="class.png" alt="Class page"><p><b>Class page.</b> Who needs me today. Children not heard this week come first, in their own script.</p></div>
+    <div class="shot phone"><img src="student.png" alt="Student card"><p><b>Student card.</b> Ananya went from 18 to 62 words a minute, past the NIPUN target of 60. One tap shares it with a parent.</p></div>
+    <div class="shot wide"><img src="india.png" alt="India view"><p><b>India view.</b> States and districts by % at NIPUN, average WCPM, story level or schools reporting. A time-lapse across the year, a “needs help most” list, and district drill-down. School and district screens flag sudden jumps for a second look; a flag is not an accusation.</p></div>
+  </div>
+  <p class="note">All children, schools and figures in the demo are synthetic and generated from a fixed seed. The map shows India’s official boundary.</p>
+  <div class="foot"><span>Padhai Check · Scaler × Wispr Flow</span><span>What it looks like</span></div>
+</section>
+
+<!-- 04 DEPENDENCIES -->
+<section class="page">
+  <div class="kicker"><span>Dependencies</span><span>04</span></div>
+  <h1>If a piece gets costly or stops,<br>the check still runs.</h1>
+  <div class="row"><div class="name">Wispr Flow</div><p>Turns the teacher’s spoken command into clean text in a dictation box. The app holds no Wispr key.</p><div class="fb">The teacher types the same line. The check runs unchanged.</div></div>
+  <div class="row"><div class="name">Browser speech<small>Web Speech API</small></div><p>Default engine for the child’s reading in live mode. Free. In Chrome the audio is processed by Google’s cloud service, so word timing is approximate and the app labels speed as approximate.</p><div class="fb">Demo mode and the Indian engine keep working. Saved recordings stay on the phone.</div></div>
+  <div class="row"><div class="name">Bhashini ASR<small>Government of India, optional</small></div><p>A built-in proxy (/api/stt) sends audio to Bhashini for Kannada and Hindi: the privacy-first path for children’s audio under the DPDP Act. Not yet tested against the live service.</p><div class="fb">Unset the address: the app falls back to browser speech after a 15-second timeout. No school is switched off by a vendor.</div></div>
+  <div class="row"><div class="name">Browser text-to-speech</div><p>Reads praise and parent lines aloud.</p><div class="fb">The child still sees stars and practice. The teacher still sees all scores.</div></div>
+  <div class="row"><div class="name">No language-model API</div><p>Scoring, diagnosis, practice choice, data-quality flags and reports are rules on the phone. No OpenAI or Google model key.</p><div class="fb">A model price change or outage cannot stop a check.</div></div>
+  <div class="row"><div class="name">Hosting and maps</div><p>A static site (Vercel now) that installs as an app and works offline after the first load. Class data stays on the phone. Map boundaries ship with the app; no map API key.</p><div class="fb">Any static host or the Docker image works. No backend to keep alive.</div></div>
+  <div class="foot"><span>Padhai Check · Scaler × Wispr Flow</span><span>Dependencies</span></div>
+</section>
+
+<!-- 05 LAUNCH -->
+<section class="page">
+  <div class="kicker"><span>Launch plan</span><span>05</span></div>
+  <h1>The cluster meeting is the install.<br>There is no app store and no login.</h1>
+  <div class="grid3">
+    <div class="card"><h3>First users</h3>
+      <p>Start with one cluster resource person and the government primary schools they already visit: one Kannada block and one Hindi block.</p>
+      <p>Teachers open the link, add it to the home screen, practise in demo mode, then hear one real child before they leave.</p>
+      <p>The same day they can print a class sheet, share parent links on WhatsApp, and save a class file for the head teacher.</p></div>
+    <div class="card"><h3>How it grows</h3>
+      <p>The monthly cluster meeting is the distribution channel. No paid ads.</p>
+      <p>The head teacher merges class files into one school file. The block office merges school files into a district view. No server is needed for either.</p>
+      <p>Officers see results in ASER, NIPUN and NAS terms they already track, with a VSK-style export.</p></div>
+    <div class="card"><h3>What comes next</h3>
+      <ul class="dots">
+        <li>Bhashini tested against the live service and switched on for Kannada and Hindi.</li>
+        <li>On-device Indian speech models, so offline schools need no network.</li>
+        <li>Real VSK integration, which needs a state MoU. Today’s export format is a guess.</li>
+        <li>APAAR ID only after consent design under the DPDP Act.</li>
+        <li>More languages by adding passages when a state asks.</li>
+      </ul></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Built in the prototype</h3>
+    <div>
+      <span class="chip">Kannada, Hindi, English UI</span><span class="chip">Five reading levels</span><span class="chip">Live read-along</span><span class="chip">Live and demo reading</span><span class="chip">Notebook-style teacher card</span><span class="chip">Who needs me today</span><span class="chip">Voice commands</span><span class="chip">ASER and NIPUN levels</span><span class="chip">Practice groups</span><span class="chip">Progress graph</span><span class="chip">Parent link and WhatsApp</span><span class="chip">School and district roll-up</span><span class="chip">Data-quality flags</span><span class="chip">India district map</span><span class="chip">NAS comparison and VSK-style export</span><span class="chip">Numeracy check</span><span class="chip">Adult self-check</span><span class="chip">Reading Mela</span><span class="chip">Teacher time saved</span><span class="chip">Offline PWA</span><span class="chip">Docker</span><span class="chip">82 automated tests</span>
+    </div>
+  </div>
+  <div class="foot"><span>Padhai Check · Scaler × Wispr Flow</span><span>Launch plan</span></div>
+</section>
+
+</body>
+</html>
