@@ -1,6 +1,7 @@
 import type { Lang, Word } from "../types";
 import { saveClip } from "./audioStore";
 import { openEar, pitchRose, voicedBursts } from "./capture";
+import { encodeWav } from "./wav";
 
 /**
  * Child speech-to-text. One module, three engines:
@@ -62,7 +63,7 @@ export function playDemo(words: Word[], onWord: (word: Word) => void, onDone: ()
   };
 }
 
-export function startWebSpeech(lang: Lang, onWords: (words: Word[]) => void): { stop: () => void } {
+export function startWebSpeech(lang: Lang, onWords: (words: Word[]) => void, onInterim?: (text: string[]) => void): { stop: () => void } {
   const Ctor = recognitionCtor();
   if (!Ctor) throw new Error("no-speech");
   const rec = new Ctor();
@@ -73,8 +74,10 @@ export function startWebSpeech(lang: Lang, onWords: (words: Word[]) => void): { 
   let stopped = false;
   rec.onresult = (event) => {
     const fresh: Word[] = [];
+    const partial: string[] = [];
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const result = event.results[i];
+      if (!result.isFinal) partial.push(result[0].transcript);
       if (!result.isFinal) continue;
       const alt = result[0];
       const pieces = alt.transcript.trim().split(/\s+/).filter(Boolean);
@@ -92,6 +95,7 @@ export function startWebSpeech(lang: Lang, onWords: (words: Word[]) => void): { 
         });
       });
     }
+    onInterim?.(partial);
     if (fresh.length) onWords(fresh);
   };
   rec.onerror = () => {
@@ -119,12 +123,32 @@ export function startWebSpeech(lang: Lang, onWords: (words: Word[]) => void): { 
   };
 }
 
-export async function indianTranscribe(blob: Blob, lang: Lang): Promise<Word[]> {
+/** Recorded blob (WebM/Opus etc.) -> 16 kHz mono 16-bit WAV, which Bhashini accepts. */
+export async function toWav16k(blob: Blob): Promise<Blob> {
+  const ctx = new AudioContext();
+  try {
+    const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const frames = Math.max(1, Math.ceil(decoded.duration * 16000));
+    const off = new OfflineAudioContext(1, frames, 16000); // resamples and downmixes on render
+    const src = off.createBufferSource();
+    src.buffer = decoded;
+    src.connect(off.destination);
+    src.start();
+    const rendered = await off.startRendering();
+    return new Blob([encodeWav(rendered.getChannelData(0), 16000)], { type: "audio/wav" });
+  } finally {
+    void ctx.close();
+  }
+}
+
+export async function indianTranscribe(input: Blob, lang: Lang): Promise<Word[]> {
   const url = import.meta.env.VITE_STT_URL;
   if (!url) throw new Error("VITE_STT_URL is not set");
+  // a conversion failure throws, and startLive falls back to the Web Speech words
+  const blob = await toWav16k(input);
   const response = await fetch(`${url}${url.includes("?") ? "&" : "?"}lang=${lang}`, {
     method: "POST",
-    headers: { "Content-Type": blob.type || "audio/webm" },
+    headers: { "Content-Type": "audio/wav" },
     body: blob,
     signal: AbortSignal.timeout(15000),
   });
@@ -155,7 +179,7 @@ export interface LiveSession {
   stop: () => Promise<{ words: Word[]; audioId?: string }>;
 }
 
-export async function startLive(lang: Lang, onWords: (words: Word[]) => void, audioId: string): Promise<LiveSession> {
+export async function startLive(lang: Lang, onWords: (words: Word[]) => void, audioId: string, onInterim?: (text: string[]) => void): Promise<LiveSession> {
   const ear = await openEar();
   const chunks: Blob[] = [];
   let recorder: MediaRecorder | null = null;
@@ -174,7 +198,7 @@ export async function startLive(lang: Lang, onWords: (words: Word[]) => void, au
     engine = startWebSpeech(lang, (words) => {
       heard.push(...words);
       onWords(words);
-    });
+    }, onInterim);
   } catch {
     engine = null;
   }

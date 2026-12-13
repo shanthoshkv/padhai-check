@@ -2,21 +2,22 @@ import { useState } from "react";
 import { go } from "../router";
 import { parseDiagnosis } from "../score/commands";
 import { tagSounds } from "../score/notes";
-import { applyOverride } from "../score/diagnose";
+import { effective, recount } from "../score/benchmark";
 import { deleteClip, loadClip } from "../speech/audioStore";
 import { addNote, replaceAttempt } from "../storage";
+import { useT } from "../i18n";
 import { useStore } from "../store";
-import type { AlignedToken } from "../types";
+import type { AlignedToken, Attempt, TokenStatus } from "../types";
 import { DIAGNOSIS_NAME, LEVEL_NAME } from "../types";
 import { BigButton, SpeakerButton, Top, WisprField, markClass } from "../ui";
 import { speak } from "../speech/tts";
 
 export function TeacherCard({ id }: { id: string }) {
   const { db, update } = useStore();
+  const { t } = useT();
   const attempt = db.attempts.find((item) => item.id === id);
   const student = db.students.find((item) => item.id === attempt?.studentId);
   const passage = db.passages.find((item) => item.id === attempt?.passageId);
-  const [pick, setPick] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [diagnosisText, setDiagnosisText] = useState("");
   const [active, setActive] = useState<number | null>(null);
@@ -26,14 +27,29 @@ export function TeacherCard({ id }: { id: string }) {
   if (!attempt || !student || !passage) {
     return (
       <main>
-        <Top title="Check" onBack={() => go("#/class")} />
-        <p className="px-4 py-6 text-[20px]">That check is not on this phone.</p>
+        <Top title={t("Check")} onBack={() => go("#/class")} />
+        <p className="px-4 py-6 text-[20px]">{t("That check is not on this phone.")}</p>
       </main>
     );
   }
 
   const notes = db.notes.filter((item) => item.studentId === student.id);
+  const retell = attempt.retell;
   const punct = `${attempt.punctuation.hit} of ${attempt.punctuation.total}`;
+
+  function cycle(index: number) {
+    if (!attempt) return;
+    const token = attempt.alignment[index];
+    const options = CYCLE.filter((status) => status !== token.status);
+    const at = token.teacherStatus ? options.indexOf(token.teacherStatus) : -1;
+    const teacherStatus = options[at + 1]; // past the end -> undefined = back to the machine's call
+    const alignment = attempt.alignment.map((item, i) => (i === index ? { ...item, teacherStatus } : item));
+    save({ ...attempt, alignment });
+  }
+
+  function save(next: Attempt) {
+    update((current) => replaceAttempt(current, { ...next, ...recount(next.alignment, next.spanSec, effective) }));
+  }
 
   function play() {
     if (attempt?.audioId) {
@@ -67,37 +83,38 @@ export function TeacherCard({ id }: { id: string }) {
       <Top title={student.name} onBack={() => go(`#/student/${student.id}`)} />
       <div className="grid gap-4 pl-14 pr-4 py-4">
         {attempt.unclear ? (
-          <p className="text-[28px] font-bold">Unclear audio — retest</p>
+          <p className="text-[28px] font-bold">{t("Unclear audio — retest")}</p>
         ) : (
           <>
             <p className="text-[18px] font-semibold text-indigo">
-              {attempt.diagnosis ? DIAGNOSIS_NAME[attempt.diagnosis] : "Check"} · Reading level {LEVEL_NAME[attempt.levelAssigned]}
+              {attempt.diagnosis ? t(DIAGNOSIS_NAME[attempt.diagnosis]) : t("Check")} · {t("Reading level {x}", { x: t(LEVEL_NAME[attempt.levelAssigned]) })}
             </p>
             <dl className="grid grid-cols-2 gap-3">
-              <Stat label="Accuracy" value={`${Math.round(attempt.accuracy * 100)}%`} />
+              <Stat label={t("Accuracy")} value={`${Math.round(attempt.accuracy * 100)}%`} />
               <Stat label="WCPM" value={`${Math.round(attempt.wcpm)}`} />
-              <Stat label="Paused at punctuation" value={punct} />
+              <Stat label={t("Paused at punctuation")} value={punct} />
               <Stat
-                label="Comprehension"
+                label={t("Comprehension")}
                 value={attempt.comprehension === null ? "—" : `${Math.round(attempt.comprehension * 100)}%`}
               />
+              {retell == null ? null : <Stat label={t("Retell")} value={`${Math.round(retell * 100)}%`} />}
             </dl>
             <p className="text-[18px]">
-              {attempt.style === "word" ? "Word by word" : attempt.style === "phrase" ? "In phrases" : "Mixed pacing"}
+              {attempt.style === "word" ? t("Word by word") : attempt.style === "phrase" ? t("In phrases") : t("Mixed pacing")}
               {" · "}
-              {attempt.hesitations} hesitations
-              {attempt.pitch === "none" ? "" : ` · Question pitch: ${attempt.pitch}`}
+              {t("{n} hesitations", { n: attempt.hesitations })}
+              {attempt.pitch === "none" ? "" : ` · ${t("Question pitch: {x}", { x: attempt.pitch })}`}
             </p>
           </>
         )}
 
         <div className="page flex flex-wrap items-baseline gap-x-1 text-[24px]" data-testid="passage-map">
           {attempt.alignment.map((token, index) => (
-            <WordChip key={index} token={token} active={active === index} onClick={() => setPick(index)} />
+            <WordChip key={index} token={token} active={active === index} onClick={() => cycle(index)} />
           ))}
         </div>
         <BigButton tone="paper" onClick={play}>
-          Play the reading
+          {t("Play the reading")}
         </BigButton>
         {attempt.audioId && !clipGone ? (
           <BigButton
@@ -111,38 +128,20 @@ export function TeacherCard({ id }: { id: string }) {
               });
             }}
           >
-            Delete this recording
+            {t("Delete this recording")}
           </BigButton>
         ) : null}
 
-        {pick !== null && attempt.alignment[pick] ? (
-          <div className="grid gap-2 rounded-[4px] border border-rule bg-white p-3">
-            <p className="text-[20px] font-semibold" lang={student.lang}>
-              {attempt.alignment[pick].word}
-            </p>
-            <BigButton
-              tone="leaf"
-              onClick={() => update((current) => replaceAttempt(current, applyOverride(attempt, pick, "correct", passage)))}
-            >
-              Heard it
-            </BigButton>
-            <BigButton
-              tone="paper"
-              onClick={() => update((current) => replaceAttempt(current, applyOverride(attempt, pick, "skipped", passage)))}
-            >
-              Skipped
-            </BigButton>
-            <BigButton
-              tone="red"
-              onClick={() => update((current) => replaceAttempt(current, applyOverride(attempt, pick, "substituted", passage)))}
-            >
-              A different word
-            </BigButton>
-          </div>
-        ) : null}
+        <p className="text-[16px] text-ink/80">{t("Tap a word to correct it: heard it, different word, skipped, then back.")}</p>
+        <BigButton
+          tone={attempt.reviewed ? "leaf" : "paper"}
+          onClick={() => update((current) => replaceAttempt(current, { ...attempt, reviewed: !attempt.reviewed }))}
+        >
+          {attempt.reviewed ? t("Checked every word (tap to undo)") : t("I checked every word")}
+        </BigButton>
 
         <section className="grid gap-2">
-          <h2 className="text-[22px] font-bold">Set the diagnosis</h2>
+          <h2 className="text-[22px] font-bold">{t("Set the diagnosis")}</h2>
           <WisprField
             value={diagnosisText}
             onChange={setDiagnosisText}
@@ -154,21 +153,21 @@ export function TeacherCard({ id }: { id: string }) {
             onClick={() => {
               const next = parseDiagnosis(diagnosisText);
               if (!next) {
-                setSaved("Say decoding, speed, phrasing, or comprehension.");
+                setSaved(t("Say decoding, speed, phrasing, or comprehension."));
                 return;
               }
               update((current) =>
                 replaceAttempt(current, { ...attempt, diagnosis: next, diagnosisLocked: true }),
               );
-              setSaved(`Diagnosis set to ${DIAGNOSIS_NAME[next]}`);
+              setSaved(t("Diagnosis set to {x}", { x: t(DIAGNOSIS_NAME[next]) }));
               setDiagnosisText("");
             }}
           >
-            Save diagnosis
+            {t("Save diagnosis")}
           </BigButton>
         </section>
         <section className="grid gap-2">
-          <h2 className="text-[22px] font-bold">Voice note</h2>
+          <h2 className="text-[22px] font-bold">{t("Voice note")}</h2>
           <WisprField value={note} onChange={setNote} example="Ravi ba aur da mein confuse hota hai" testId="note-field" />
           <BigButton
             onClick={() => {
@@ -183,15 +182,15 @@ export function TeacherCard({ id }: { id: string }) {
                   at: new Date().toISOString(),
                 }),
               );
-              setSaved(sounds.length ? `Tagged ${sounds.join(", ")}` : "Saved");
+              setSaved(sounds.length ? t("Tagged {x}", { x: sounds.join(", ") }) : t("Saved"));
               setNote("");
             }}
           >
-            Save note
+            {t("Save note")}
           </BigButton>
           {saved ? <p className="text-[18px] text-leaf">{saved}</p> : null}
           {student.problemSounds.length ? (
-            <p className="text-[18px]">Sounds: {student.problemSounds.join(", ")}</p>
+            <p className="text-[18px]">{t("Sounds: {x}", { x: student.problemSounds.join(", ") })}</p>
           ) : null}
           <ul className="grid gap-2">
             {notes.map((item) => (
@@ -210,6 +209,8 @@ export function TeacherCard({ id }: { id: string }) {
   );
 }
 
+const CYCLE: TokenStatus[] = ["correct", "substituted", "skipped"];
+
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="border-b border-rule py-2">
@@ -224,7 +225,7 @@ function WordChip({ token, active, onClick }: { token: AlignedToken; active: boo
     <button
       type="button"
       onClick={onClick}
-      className={`w tap ${markClass(token.status)} ${token.status === "unread" ? "opacity-50" : ""} ${active ? "bg-indigo/10" : ""}`}
+      className={`w tap ${markClass(effective(token))} ${token.teacherStatus ? "underline decoration-double decoration-indigo" : ""} ${token.status === "unread" ? "opacity-50" : ""} ${active ? "bg-indigo/10" : ""}`}
       style={{ lineHeight: 1.2 }}
     >
       {token.hesitationBefore && token.status !== "unread" ? "⋯ " : ""}

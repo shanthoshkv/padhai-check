@@ -1,34 +1,8 @@
 import { parentStats } from "./copy";
-import { demoAnswers, synthesize, type DemoKind } from "./score/demos";
-import { scoreReading, toAttempt } from "./score/diagnose";
-import { tokenizePassage } from "./score/align";
-import type { Attempt, DB, Lang, Level, Passage, Student } from "./types";
+import { APP_SPEC, genClass, genStudents, type ClassSpec } from "./synth";
+import type { ClassMeta, DB, Lang, Level, Passage, Student } from "./types";
 
-export const STUDENTS: Student[] = [
-  { id: "ravi", name: "ರವಿ", aliases: ["ರವಿ", "Ravi", "ravi"], lang: "kn", problemSounds: ["ba/da", "ಕ್ಷ"] },
-  { id: "aisha", name: "आयशा", aliases: ["आयशा", "Aisha", "aisha"], lang: "hi", problemSounds: [] },
-  { id: "meera", name: "ಮೀರಾ", aliases: ["ಮೀರಾ", "Meera", "meera"], lang: "kn", problemSounds: [] },
-  { id: "arjun", name: "Arjun", aliases: ["Arjun", "arjun", "अर्जुन"], lang: "en", problemSounds: [] },
-  { id: "fatima", name: "ಫಾತಿಮಾ", aliases: ["ಫಾತಿಮಾ", "Fatima", "fatima"], lang: "kn", problemSounds: ["ಕ್ಷ"] },
-  { id: "kiran", name: "ಕಿರಣ್", aliases: ["ಕಿರಣ್", "Kiran", "kiran"], lang: "kn", problemSounds: [] },
-  { id: "lakshmi", name: "ಲಕ್ಷ್ಮಿ", aliases: ["ಲಕ್ಷ್ಮಿ", "Lakshmi", "lakshmi"], lang: "kn", problemSounds: [] },
-  { id: "imran", name: "इमरान", aliases: ["इमरान", "Imran", "imran"], lang: "hi", problemSounds: [] },
-  { id: "sneha", name: "ಸ್ನೇಹ", aliases: ["ಸ್ನೇಹ", "Sneha", "sneha"], lang: "kn", problemSounds: ["ಶ/ಸ"] },
-  { id: "dev", name: "Dev", aliases: ["Dev", "dev"], lang: "en", problemSounds: [] },
-];
-
-const KIND: Record<string, DemoKind> = {
-  ravi: "decoding",
-  aisha: "strong",
-  meera: "stops",
-  arjun: "word",
-  fatima: "decoding",
-  kiran: "word",
-  lakshmi: "flat",
-  imran: "strong",
-  sneha: "decoding",
-  dev: "flat",
-};
+export const STUDENTS: Student[] = genStudents(APP_SPEC);
 
 function passage(
   lang: Lang,
@@ -161,7 +135,10 @@ export function buildPassages(): Passage[] {
       { prompt: "Who came home?", keywords: ["Father", "father"] },
     ], { practice: true }),
   ];
-  return [...main, ...practice];
+  const grade: Record<Level, number> = { letters: 1, words: 1, sentences: 2, paragraph: 3, story: 4 };
+  const sounds: Record<string, string[]> = { kn: ["ಶ", "ಕ್ಷ", "ಬ"], hi: ["श", "क"], en: ["sh", "th"] };
+  const tagged = main.map((item) => ({ ...item, grade: grade[item.level], chapter: `Unit ${grade[item.level]}`, sounds: sounds[item.lang] }));
+  return [...tagged, ...practice];
 }
 
 export function findPassage(passages: Passage[], lang: Lang, level: Level): Passage {
@@ -170,50 +147,32 @@ export function findPassage(passages: Passage[], lang: Lang, level: Level): Pass
   return found;
 }
 
-export function buildSeed(now = Date.now()): DB {
-  const passages = buildPassages();
-  const attempts: Attempt[] = [];
-  for (const student of STUDENTS) {
-    const story = findPassage(passages, student.lang, "story");
-    const kind = KIND[student.id];
-    const tokens = tokenizePassage(story.text);
-    const words = synthesize(tokens, kind);
-    const keywords = (story.questions ?? []).map((question) => question.keywords);
-    const answers = student.id === "aisha" || student.id === "imran" ? keywords.map(() => "hmm") : demoAnswers(keywords, kind);
-    const score = scoreReading({ passage: story, words, answers });
-    const factors = [0.72, 0.84, 0.93, 1];
-    const day = 86400000;
-    for (let i = 0; i < 4; i++) {
-      const stale = student.id === "imran";
-      const at = stale ? now - (36 - i * 7) * day : now - (i === 3 ? 0.05 : 28 - i * 7) * day;
-      const copy = JSON.parse(JSON.stringify(score)) as typeof score;
-      copy.wcpm = score.wcpm * factors[i];
-      if (student.id === "arjun" && i < 3) copy.wcpm = score.wcpm * (1.25 - i * 0.08);
-      if (student.id === "ravi" && i === 2) copy.correctWords = Math.max(0, score.correctWords - 5);
-      attempts.push(
-        toAttempt(copy, {
-          id: `att-${student.id}-${i}`,
-          studentId: student.id,
-          passageId: story.id,
-          at: new Date(at).toISOString(),
-          words,
-          demo: i === 3 ? kind : undefined,
-        }),
-      );
-    }
-  }
+/** One synthetic class as a full DB. The app's own class is APP_SPEC (Grade 3B); the rest feed the school and district views. */
+export function classDB(spec: ClassSpec, now = Date.now(), passages = buildPassages()): DB {
+  const { students, attempts, notes } = genClass(passages, spec, now);
   return {
     version: 1,
     demoMode: true,
-    students: STUDENTS,
+    students,
     passages,
     attempts,
-    notes: [],
+    notes,
     variants: [],
     visits: [],
     absences: [],
     practices: [],
+    meta: { school: spec.school, className: spec.className, grade: spec.grade, teacher: spec.teacher },
   };
+}
+
+export function buildSeed(now = Date.now()): DB {
+  return classDB(APP_SPEC, now);
+}
+
+/** A sibling class: same generator, other quality and (optionally) stale. */
+export function demoClass(meta: ClassMeta, scale: number, ageDays = 0, now = Date.now()): DB {
+  const spec: ClassSpec = { ...APP_SPEC, key: `${meta.school}/${meta.className}`, hero: undefined, plant: undefined, q: scale, grade: meta.grade, today: ageDays ? 0 : 20 };
+  return { ...classDB(spec, now), meta };
 }
 
 export function seedParentCheck(now = Date.now()) {
@@ -221,3 +180,29 @@ export function seedParentCheck(now = Date.now()) {
   const ravi = db.students[0];
   return parentStats(ravi, db.attempts, now);
 }
+
+/** Self-check passages (adult/teen/college/pro). Kept out of db.passages so child screens never list them. */
+const sp = (id: string, lang: Lang, audience: NonNullable<Passage["audience"]>, title: string, text: string, questions?: Passage["questions"]): Passage =>
+  ({ id: `self-${id}`, lang, level: "paragraph", title, text, questions, audience });
+
+export const SELF_PASSAGES: Passage[] = [
+  sp("ad-en-bus", "en", "adult", "Bus board", "This bus goes to the market. The next bus is at nine. Please keep your ticket with you."),
+  sp("ad-en-med", "en", "adult", "Medicine label", "Take one tablet after food, two times a day. Do not take more than six tablets. Keep away from children."),
+  sp("ad-hi-bus", "hi", "adult", "बस का बोर्ड", "यह बस बाज़ार जाती है. अगली बस नौ बजे है. कृपया अपना टिकट अपने पास रखें."),
+  sp("ad-hi-ration", "hi", "adult", "राशन कार्ड फ़ॉर्म", "अपना नाम लिखें. घर का पता लिखें. परिवार के सदस्यों की संख्या लिखें."),
+  sp("ad-kn-bus", "kn", "adult", "ಬಸ್ ಫಲಕ", "ಈ ಬಸ್ ಮಾರುಕಟ್ಟೆಗೆ ಹೋಗುತ್ತದೆ. ಮುಂದಿನ ಬಸ್ ಒಂಬತ್ತು ಗಂಟೆಗೆ ಇದೆ. ದಯವಿಟ್ಟು ಟಿಕೆಟ್ ಇಟ್ಟುಕೊಳ್ಳಿ."),
+  sp("ad-kn-ration", "kn", "adult", "ಪಡಿತರ ಚೀಟಿ ಅರ್ಜಿ", "ನಿಮ್ಮ ಹೆಸರು ಬರೆಯಿರಿ. ಮನೆಯ ವಿಳಾಸ ಬರೆಯಿರಿ. ಕುಟುಂಬದ ಸದಸ್ಯರ ಸಂಖ್ಯೆ ಬರೆಯಿರಿ."),
+  sp("te-en", "en", "teen", "The water cycle", "Water from the sea rises as vapour. In the sky it cools and forms clouds. Rain then falls and flows back to the sea.", [
+    { prompt: "What does water form in the sky?", keywords: ["clouds", "cloud"] },
+  ]),
+  sp("te-hi", "hi", "teen", "जल चक्र", "समुद्र का पानी भाप बनकर ऊपर उठता है. आकाश में बादल बनते हैं. फिर बारिश होती है.", [
+    { prompt: "आकाश में क्या बनते हैं?", keywords: ["बादल"] },
+  ]),
+  sp("te-kn", "kn", "teen", "ನೀರಿನ ಚಕ್ರ", "ಸಮುದ್ರದ ನೀರು ಆವಿಯಾಗಿ ಮೇಲೆ ಹೋಗುತ್ತದೆ. ಆಕಾಶದಲ್ಲಿ ಮೋಡಗಳಾಗುತ್ತವೆ. ನಂತರ ಮಳೆ ಬರುತ್ತದೆ.", [
+    { prompt: "ಆಕಾಶದಲ್ಲಿ ಏನಾಗುತ್ತದೆ?", keywords: ["ಮೋಡ"] },
+  ]),
+  sp("co-interview", "en", "college", "Interview answer", "I am a final year engineering student with a strong interest in data. In my last project, I built a model that predicted delays and reduced them by twelve percent. I enjoy working in teams and learning quickly."),
+  sp("co-abstract", "en", "college", "Paper abstract", "This paper studies how reading aloud improves spoken fluency in second language learners. We recorded sixty students over eight weeks. Results show a significant gain in speed and accuracy."),
+  sp("pr-standup", "en", "pro", "Stand-up update", "Yesterday I finished the payment integration and fixed two critical bugs. Today I will write tests and review the open pull requests. I am blocked on access to the staging server."),
+  sp("pr-pitch", "en", "pro", "Product pitch", "Our product helps small shops track stock using only their voice. There is no typing and no training needed. Customers save two hours every day and reduce waste."),
+];

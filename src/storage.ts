@@ -1,5 +1,5 @@
 import { buildSeed } from "./seed";
-import type { Attempt, DB, Passage, PracticeRecord, Student, VariantPair, Visit, VoiceNote } from "./types";
+import type { Attempt, ClassMeta, DB, Passage, PracticeRecord, Student, VariantPair, Visit, VoiceNote } from "./types";
 import { romanize } from "./score/commands";
 
 export const STORAGE_KEY = "padhai-check-v1";
@@ -119,10 +119,18 @@ export function exportClass(db: DB): string {
       visits: db.visits,
       absences: db.absences,
       practices: db.practices,
+      meta: db.meta,
     },
     null,
     2,
   );
+}
+
+function validMeta(m: unknown): ClassMeta | undefined {
+  const x = m as Partial<ClassMeta> | null;
+  if (!x || typeof x.school !== "string" || typeof x.className !== "string" || typeof x.teacher !== "string") return undefined;
+  const grade = Number(x.grade);
+  return { school: x.school.slice(0, 80), className: x.className.slice(0, 20), teacher: x.teacher.slice(0, 80), grade: grade >= 1 && grade <= 8 ? grade : 3 };
 }
 
 export function importClass(raw: string): DB | null {
@@ -138,6 +146,7 @@ export function importClass(raw: string): DB | null {
       absences: parsed.absences ?? [],
       practices: parsed.practices ?? [],
       demoMode: parsed.demoMode !== false,
+      meta: validMeta(parsed.meta),
     };
   } catch {
     return null;

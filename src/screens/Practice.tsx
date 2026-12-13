@@ -9,6 +9,7 @@ import { findPassage } from "../seed";
 import { listenOnce, playDemo } from "../speech/stt";
 import { speak, speakWithGaps } from "../speech/tts";
 import { addAttempt, addPractice, latestCheck } from "../storage";
+import { useT } from "../i18n";
 import { useStore } from "../store";
 import type { Diagnosis, Passage, Student, Word } from "../types";
 import { DIAGNOSIS_NAME } from "../types";
@@ -39,6 +40,7 @@ export function Practice({ id }: { id?: string }) {
 
 function PracticeFor({ student }: { student: Student }) {
   const { db } = useStore();
+  const { t } = useT();
   const child = queryOf(location.hash).get("child") === "1";
   const latest = latestCheck(db, student.id);
   const passage =
@@ -59,7 +61,7 @@ function PracticeFor({ student }: { student: Student }) {
               className={`tap rounded-[10px] border-[1.5px] px-2 text-[16px] font-semibold ${mode === item ? "border-indigo bg-indigo text-chalk" : "border-indigo/40"}`}
               onClick={() => setMode(item)}
             >
-              {DIAGNOSIS_NAME[item]}
+              {t(DIAGNOSIS_NAME[item])}
             </button>
           ))}
         </div>
@@ -93,12 +95,13 @@ function drillWords(
 }
 
 function Decoding({ words, student, demo }: { words: string[]; student: Student; demo: boolean }) {
+  const { t } = useT();
   const { update } = useStore();
   const [index, setIndex] = useState(0);
   const [line, setLine] = useState("");
   const lang = student.lang;
   const word = words[index];
-  if (!word) return <p className="text-[22px] font-semibold">That set is done.</p>;
+  if (!word) return <p className="text-[22px] font-semibold">{t("That set is done.")}</p>;
   const parts = syllables(word, lang);
   return (
     <section className="grid gap-3" data-testid="decoding">
@@ -179,6 +182,7 @@ function Fluency({
   demo: boolean;
   variants: { from: string; to: string }[];
 }) {
+  const { t } = useT();
   const { update } = useStore();
   const [round, setRound] = useState(0);
   const [scores, setScores] = useState<number[]>([]);
@@ -244,7 +248,7 @@ function Fluency({
       <Plant stage={scores.length} />
       <p className="text-center text-[22px] font-semibold">{scores.length ? `${scores[scores.length - 1]} words a minute` : "Read it three times"}</p>
       {busy ? <ReadingPane text={passage.text} lang={student.lang} words={liveWords} variants={variants} /> : null}
-      {done ? <p className="text-center text-[20px]">Three reads. The plant is up.</p> : null}
+      {done ? <p className="text-center text-[20px]">{t("Three reads. The plant is up.")}</p> : null}
       {!done ? (
         <BigButton
           onClick={() => {
@@ -278,6 +282,7 @@ function Echo({
   demo: boolean;
   variants: { from: string; to: string }[];
 }) {
+  const { t } = useT();
   const { update } = useStore();
   const sentences = sentenceTexts(passage.text);
   const [index, setIndex] = useState(0);
@@ -287,7 +292,7 @@ function Echo({
   const playerRef = useRef<{ stop: () => void } | null>(null);
   useEffect(() => () => playerRef.current?.stop(), []);
   const sentence = sentences[index];
-  if (!sentence) return <p className="text-[22px]">Those sentences are done.</p>;
+  if (!sentence) return <p className="text-[22px]">{t("Those sentences are done.")}</p>;
 
   function grade(words: Word[]) {
     const mini: Passage = { ...passage, text: sentence, questions: [] };
@@ -375,12 +380,13 @@ function Echo({
 }
 
 function Understand({ student, demo }: { student: Student; demo: boolean }) {
+  const { t } = useT();
   const { db, update } = useStore();
   const items = db.passages.filter((item) => item.practice && item.lang === student.lang);
   const [index, setIndex] = useState(0);
   const [ratio, setRatio] = useState<number | null>(null);
   const item = items[index];
-  if (!item) return <p className="text-[20px]">No short passages yet.</p>;
+  if (!item) return <p className="text-[20px]">{t("No short passages yet.")}</p>;
   const question = item.questions?.[0];
   return (
     <section className="grid gap-3" data-testid="understand">

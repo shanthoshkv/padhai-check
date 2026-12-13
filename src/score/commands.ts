@@ -1,4 +1,5 @@
 import type { Diagnosis, Lang, Level, Student } from "../types";
+import type { AserLevel } from "./aser";
 
 const DEV_VOWELS: Record<string, string> = {
   अ: "a", आ: "a", इ: "i", ई: "i", उ: "u", ऊ: "u", ए: "e", ऐ: "ai", ओ: "o", औ: "au", ऋ: "ri",
@@ -256,13 +257,61 @@ export function parseVisit(raw: string, students: Student[]): Student | null {
 export type TeacherCommand =
   | { kind: "next" }
   | { kind: "weak" }
-  | { kind: "absent"; student: Student };
+  | { kind: "absent"; student: Student }
+  | { kind: "filter"; level: AserLevel | null }
+  | { kind: "practice"; sound: string; student: Student | null }
+  | { kind: "readnext"; student: Student }
+  | { kind: "open"; to: string; label: string };
+
+const FILTER_LEVELS: [RegExp, AserLevel][] = [
+  [/\b(beginner|shuruat)\b/, "Beginner"],
+  [/\b(letters?|akshar\w*)\b/, "Letter"],
+  [/\b(words?|shabd\w*|pada\w*)\b/, "Word"],
+  [/\b(paragraph|para|anuchch?hed|anuched)\b/, "Paragraph"],
+  [/\b(story|kahani|kathe|katha)\b/, "Story"],
+];
+
+const PRACTICE_SKIP = new Set([
+  "make", "create", "generate", "practice", "practise", "for", "sound", "ki", "ke", "liye", "banao", "banana",
+  "kar", "karo", "do", "the", "a", "dhwani", "dhvani", "awaz", "aavaz", "svara", "swara", "shabd", "shabda",
+  "shabdada", "madi", "maadi", "madu", "maadu", "me", "mere", "ek",
+]);
+
+const OPEN_PAGES: [RegExp, string, string][] = [
+  [/\b(school|skool)\b/, "#/school", "school report"],
+  [/\bdistrict\b/, "#/district", "district report"],
+  [/\b(syllabus|curriculum|pathyakram\w*|paathyakram\w*)\b/, "#/curriculum", "syllabus"],
+  [/\b(library|pustakalaya|passages)\b/, "#/content", "passage library"],
+  [/\b(accuracy|benchmark)\b/, "#/benchmark", "accuracy check"],
+  [/\b(sheet|report)\b/, "#/report", "class sheet"],
+];
 
 export function parseTeacherCommand(raw: string, students: Student[]): TeacherCommand | null {
   const roman = romanize(raw);
   if (/\b(absent|anupasthit|gair ?hazir)\b/.test(roman)) {
     const found = parseCommand(raw, students).students;
     return found.length === 1 ? { kind: "absent", student: found[0] } : null;
+  }
+  const named = () => {
+    const found = parseCommand(raw, students).students;
+    return found.length === 1 ? found[0] : null;
+  };
+  if (/\b(read|padh\w*|oda\w*)\b/.test(roman) && /\b(next|aage|agla|agle|munde|mundhe)\b/.test(roman)) {
+    const student = named();
+    if (student) return { kind: "readnext", student };
+  }
+  if (/\b(practi[cs]e|abhyas\w*)\b/.test(roman)) {
+    const student = named();
+    const aliases = new Set(students.flatMap((s) => s.aliases.map((a) => romanize(a))));
+    const sound = commandTokens(raw).find((t) => t.roman && !PRACTICE_SKIP.has(t.roman) && !aliases.has(t.roman));
+    if (sound) return { kind: "practice", sound: sound.raw, student };
+  }
+  if (/\b(below|behind|under|peeche|pichhe|piche|pichche|neeche|niche|nichche|kelage|kelagina|hinde|hinda)\b/.test(roman)) {
+    return { kind: "filter", level: FILTER_LEVELS.find(([re]) => re.test(roman))?.[1] ?? null };
+  }
+  if (/\b(open|kholo|khol|kholna|dikhao|show|go|tereyiri|tore)\b/.test(roman)) {
+    const page = OPEN_PAGES.find(([re]) => re.test(roman));
+    if (page) return { kind: "open", to: page[1], label: page[2] };
   }
   if (/\b(agal[ae]?|agl[ae]|next)\b/.test(roman)) return { kind: "next" };
   if (/\b(weak|kamz?j?or\w*|kamaj\w*)/.test(roman)) return { kind: "weak" };

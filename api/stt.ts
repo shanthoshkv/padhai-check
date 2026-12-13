@@ -1,4 +1,4 @@
-// Vercel Edge function: browser audio -> Bhashini ULCA ASR -> { words }.
+// Vercel Edge function: browser audio (client sends 16 kHz mono 16-bit WAV) -> Bhashini ULCA ASR -> { words }.
 // Env: BHASHINI_USER_ID, BHASHINI_API_KEY. Bhashini returns no word timings,
 // so start/end are 0 and the client retimes from the voice bursts.
 export const config = { runtime: "edge" };
@@ -41,7 +41,7 @@ export default async function handler(req: Request): Promise<Response> {
       headers: { "Content-Type": "application/json", [auth?.name ?? "Authorization"]: auth?.value ?? "" },
       body: JSON.stringify({
         pipelineTasks: [
-          { taskType: "asr", config: { language: { sourceLanguage: lang }, serviceId: asr?.serviceId, audioFormat: "flac", samplingRate: 16000 } },
+          { taskType: "asr", config: { language: { sourceLanguage: lang }, serviceId: asr?.serviceId, audioFormat: "wav", samplingRate: 16000 } },
         ],
         inputData: { audio: [{ audioContent: base64(audio) }] },
       }),

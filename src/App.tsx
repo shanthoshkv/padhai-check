@@ -9,7 +9,22 @@ import { ReportScreen } from "./screens/Report";
 import { Practice } from "./screens/Practice";
 import { Student } from "./screens/Student";
 import { TeacherCard } from "./screens/TeacherCard";
+import { School } from "./screens/School";
+import { District } from "./screens/District";
+import { Content } from "./screens/Content";
+import { Curriculum } from "./screens/Curriculum";
+import { Benchmark } from "./screens/Benchmark";
+import { Parent } from "./screens/Parent";
+import { India } from "./screens/India";
+import { Mela } from "./screens/Mela";
+import { Self } from "./screens/Self";
+import { Numeracy } from "./screens/Numeracy";
+import { useT } from "./i18n";
+import { StatusBadge } from "./status";
 import { IconBook, IconHare, IconHouse } from "./ui";
+
+/** Office screens are used on a laptop or tablet, so they get a wide page and no phone nav. */
+const WIDE: Route["name"][] = ["school", "district", "curriculum", "benchmark", "india", "mela"];
 
 function useRoute(): { route: Route; generation: number } {
   const [route, setRoute] = useState<Route>(() => parseHash(location.hash));
@@ -27,8 +42,14 @@ function useRoute(): { route: Route; generation: number } {
 
 export function App() {
   const { route, generation } = useRoute();
+  const { t, lang } = useT();
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
   const childPractice = location.hash.includes("child=1");
-  const hideNav = route.name === "launch" || route.name === "test" || route.name === "home" || route.name === "homeStudent" || childPractice;
+  const wide = WIDE.includes(route.name);
+  const hideNav =
+    wide || route.name === "launch" || route.name === "test" || route.name === "home" || route.name === "homeStudent" || route.name === "parent" || route.name === "self" || route.name === "numeracy" || childPractice;
 
   let screen = <Launch />;
   if (route.name === "class") screen = <Dashboard />;
@@ -41,21 +62,32 @@ export function App() {
   else if (route.name === "passage") screen = <PassageScreen />;
   else if (route.name === "variants") screen = <VariantsScreen />;
   else if (route.name === "report") screen = <ReportScreen />;
+  else if (route.name === "school") screen = <School />;
+  else if (route.name === "district") screen = <District />;
+  else if (route.name === "content") screen = <Content />;
+  else if (route.name === "curriculum") screen = <Curriculum />;
+  else if (route.name === "benchmark") screen = <Benchmark />;
+  else if (route.name === "parent") screen = <Parent />;
+  else if (route.name === "india") screen = <India />;
+  else if (route.name === "mela") screen = <Mela />;
+  else if (route.name === "self") screen = <Self />;
+  else if (route.name === "numeracy") screen = <Numeracy />;
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
-      <div key={generation} className={`mx-auto min-h-screen w-full max-w-[640px] border-x border-rule notebook ${hideNav ? "" : "pb-24"}`}>
+    <div className="min-h-screen bg-paper text-ink" lang={lang}>
+      <StatusBadge />
+      <div key={generation} className={`mx-auto min-h-screen w-full border-x border-rule notebook ${hideNav ? "" : "pb-24"}`}>
         {screen}
       </div>
       {hideNav ? null : (
-        <nav className="no-print fixed bottom-0 left-1/2 grid w-full max-w-[640px] -translate-x-1/2 grid-cols-3 bg-slate text-chalk">
-          <NavButton hash="#/class" label="Class">
+        <nav className="no-print fixed bottom-0 left-1/2 grid w-full -translate-x-1/2 grid-cols-3 bg-slate text-chalk">
+          <NavButton hash="#/class" label={t("Class")}>
             <IconHouse />
           </NavButton>
-          <NavButton hash="#/test" label="Check">
+          <NavButton hash="#/test" label={t("Check")}>
             <IconBook />
           </NavButton>
-          <NavButton hash="#/practice" label="Practice">
+          <NavButton hash="#/practice" label={t("Practice")}>
             <IconHare />
           </NavButton>
         </nav>

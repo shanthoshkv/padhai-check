@@ -1,5 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { alignReading, tokenizePassage } from "./score/align";
+import { UI_LANGS, useT } from "./i18n";
+import { useStore } from "./store";
 import type { AlignedToken, Lang, VariantPair, Word } from "./types";
 
 export function Icon({ d, children }: { d?: string; children?: ReactNode }) {
@@ -69,14 +71,15 @@ export function IconSpeaker() {
 }
 
 export function Top({ title, onBack }: { title: string; onBack?: () => void }) {
+  const { t } = useT();
   return (
     <header className="flex items-center gap-2 bg-slate px-3 py-2 text-chalk">
       {onBack ? (
-        <button type="button" className="tap grid place-items-center rounded-[10px] px-3 text-[26px]" onClick={onBack} aria-label="Back">
+        <button type="button" className="tap grid place-items-center rounded-[10px] px-3 text-[26px]" onClick={onBack} aria-label={t("Back")}>
           ←
         </button>
       ) : null}
-      <h1 className="text-[22px] font-bold leading-none">{title}</h1>
+      <h1 className="text-[22px] font-bold leading-none">{t(title)}</h1>
     </header>
   );
 }
@@ -92,6 +95,7 @@ export function BigButton({
   tone?: "indigo" | "marigold" | "paper" | "leaf" | "red";
   testId?: string;
 }) {
+  const { t } = useT();
   const tones = {
     indigo: "bg-indigo text-chalk",
     marigold: "border-[1.5px] border-indigo bg-transparent text-indigo",
@@ -106,7 +110,7 @@ export function BigButton({
       onClick={onClick}
       className={`tap flex w-full items-center justify-center gap-3 rounded-[10px] px-4 text-left text-[19px] font-semibold ${tones[tone]}`}
     >
-      {children}
+      {typeof children === "string" ? t(children) : children}
     </button>
   );
 }
@@ -124,6 +128,7 @@ export function WisprField({
   testId?: string;
   autoFocus?: boolean;
 }) {
+  const { t } = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (autoFocus) ref.current?.focus({ preventScroll: true });
@@ -134,7 +139,7 @@ export function WisprField({
         <span className="h-5 w-5 [&>svg]:h-5 [&>svg]:w-5">
           <IconMic />
         </span>
-        Say or type it
+        {t("Say or type it")}
       </span>
       <textarea
         ref={ref}
@@ -150,10 +155,33 @@ export function WisprField({
 }
 
 export function SpeakerButton({ onClick, label = "Hear it" }: { onClick: () => void; label?: string }) {
+  const { t } = useT();
   return (
     <button type="button" onClick={onClick} className="tap inline-flex items-center gap-2 rounded-[10px] border-[1.5px] border-indigo px-4 text-[18px] font-semibold text-indigo">
-      <IconSpeaker /> {label}
+      <IconSpeaker /> {t(label)}
     </button>
+  );
+}
+
+/** UI language picker. Saves to db.uiLang. */
+export function LangSwitch() {
+  const { update } = useStore();
+  const { t, lang } = useT();
+  return (
+    <div className="flex items-center gap-2" role="group" aria-label={t("Language")} data-testid="lang-switch">
+      {UI_LANGS.map((l) => (
+        <button
+          key={l.id}
+          type="button"
+          lang={l.id}
+          aria-pressed={lang === l.id}
+          className={`tap rounded-[10px] border-[1.5px] px-3 text-[16px] font-semibold ${lang === l.id ? "border-indigo bg-indigo text-chalk" : "border-indigo/40 text-indigo"}`}
+          onClick={() => update((d) => ({ ...d, uiLang: l.id }))}
+        >
+          {l.label}
+        </button>
+      ))}
+    </div>
   );
 }
 

@@ -7,12 +7,15 @@ import { synthesize, type DemoKind } from "../score/demos";
 import { scoreReading, toAttempt } from "../score/diagnose";
 import { LOUD_RMS, sampleNoise } from "../speech/capture";
 import { indianEngineConfigured, listenOnce, playDemo, startLive } from "../speech/stt";
+import { retellScore } from "../score/retell";
 import { speak } from "../speech/tts";
 import { addAttempt } from "../storage";
+import { useT } from "../i18n";
 import { useStore } from "../store";
 import type { Attempt, Diagnosis, Level, Passage, Student, Word } from "../types";
 import { BENCHMARK, LEVEL_NAME, listenSeconds } from "../types";
-import { BigButton, MicRing, ReadingPane, SpeakerButton, Stars, Top, WisprField, starCount } from "../ui";
+import { ReadAlong } from "../readalong";
+import { BigButton, MicRing, SpeakerButton, Stars, Top, WisprField, starCount } from "../ui";
 
 const DEMOS: { id: DemoKind; label: string; note: string }[] = [
   { id: "strong", label: "Strong reader", note: "Phrases, pauses, rising questions" },
@@ -21,7 +24,7 @@ const DEMOS: { id: DemoKind; label: string; note: string }[] = [
   { id: "noisy", label: "Noisy room", note: "Too loud, then unclear audio" },
 ];
 
-type Step = "command" | "pick" | "noise" | "read" | "question" | "child";
+type Step = "command" | "pick" | "noise" | "read" | "question" | "retell" | "child";
 
 function bestSkill(attempt: Attempt, level: Level): Diagnosis {
   const punct = attempt.punctuation.total ? attempt.punctuation.hit / attempt.punctuation.total : 1;
@@ -37,6 +40,7 @@ function bestSkill(attempt: Attempt, level: Level): Diagnosis {
 
 export function Assess() {
   const { db, update } = useStore();
+  const { t } = useT();
   const homeId = queryOf(location.hash).get("home");
   const homeStudent = db.students.find((student) => student.id === homeId) ?? null;
   const chosen = homeStudent ?? db.students.find((student) => student.id === queryOf(location.hash).get("student")) ?? null;
@@ -44,12 +48,14 @@ export function Assess() {
   const [text, setText] = useState("");
   const [demo, setDemo] = useState<DemoKind | "live">(db.demoMode ? "strong" : "live");
   const [pickedStudent, setPickedStudent] = useState<string | null>(chosen?.id ?? null);
-  const [pickedLevel, setPickedLevel] = useState<Level | null>(chosen ? "story" : null);
-  const [passageId, setPassageId] = useState<string | null>(null);
+  const asked = chosen ? db.passages.find((item) => item.id === queryOf(location.hash).get("passage") && item.lang === chosen.lang) : undefined;
+  const [pickedLevel, setPickedLevel] = useState<Level | null>(asked?.level ?? (chosen ? "story" : null));
+  const [passageId, setPassageId] = useState<string | null>(asked?.id ?? null);
   const [noiseBad, setNoiseBad] = useState(false);
   const [micError, setMicError] = useState("");
   const [words, setWords] = useState<Word[]>([]);
   const [elapsed, setElapsed] = useState(0);
+  const [interim, setInterim] = useState<string[]>([]);
   const [nudgeOn, setNudgeOn] = useState(false);
   const [qIndex, setQIndex] = useState(0);
   const [heardAnswer, setHeardAnswer] = useState("");
@@ -57,6 +63,7 @@ export function Assess() {
   const [savedAudio, setSavedAudio] = useState<string | undefined>();
   const [noiseTry, setNoiseTry] = useState(0);
   const finishRef = useRef<() => void>(() => {});
+  const pending = useRef<ReturnType<typeof scoreReading> | null>(null);
   const bag = useRef({
     words: [] as Word[],
     answers: [] as string[],
@@ -104,7 +111,7 @@ export function Assess() {
         else setStep("read");
       })
       .catch(() => {
-        if (alive) setMicError("Microphone is blocked. Turn demo mode on, or allow the mic.");
+        if (alive) setMicError(t("Microphone is blocked. Turn demo mode on, or allow the mic."));
       });
     return () => {
       alive = false;
@@ -123,6 +130,7 @@ export function Assess() {
     bag.current.lastWord = Date.now();
     bag.current.started = Date.now();
     setWords([]);
+    setInterim([]);
     setElapsed(0);
     setNudgeOn(false);
     let alive = true;
@@ -207,14 +215,14 @@ export function Assess() {
           bag.current.words.push(...heard);
           bag.current.lastWord = Date.now();
           setWords([...bag.current.words]);
-        }, `aud-${student.id}-${Date.now()}`);
+        }, `aud-${student.id}-${Date.now()}`, (p) => alive && setInterim(p.flatMap((s) => s.split(/\s+/)).filter(Boolean)));
         if (!alive || bag.current.finished) {
           await session.stop();
           return;
         }
         bag.current.stopLive = session.stop;
       } catch {
-        if (alive) setMicError("Microphone is blocked. Turn demo mode on, or allow the mic.");
+        if (alive) setMicError(t("Microphone is blocked. Turn demo mode on, or allow the mic."));
       }
     })();
 
@@ -228,7 +236,7 @@ export function Assess() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
-  function commit(score: ReturnType<typeof scoreReading>, heard: Word[], audioId?: string) {
+  function commit(score: ReturnType<typeof scoreReading>, heard: Word[], audioId?: string, retell?: number) {
     if (!student || !passage) return;
     const saved = toAttempt(score, {
       id: `att-${student.id}-${Date.now()}`,
@@ -239,6 +247,7 @@ export function Assess() {
       demo: demo === "live" ? undefined : demo,
       audioId,
     });
+    if (retell !== undefined) saved.retell = retell;
     update((current) => addAttempt(current, saved));
     setAttempt(saved);
     setStep("child");
@@ -260,8 +269,29 @@ export function Assess() {
       answers: next,
       variants: db.variants,
     });
+    if (passage.level === "paragraph" || passage.level === "story") {
+      pending.current = score;
+      setHeardAnswer("");
+      setStep("retell");
+      return;
+    }
     commit(score, bag.current.words, savedAudio);
   }
+
+  function acceptRetell(text: string) {
+    if (!passage || !pending.current) return;
+    setHeardAnswer(text);
+    commit(pending.current, bag.current.words, savedAudio, retellScore(text, passage));
+  }
+
+  useEffect(() => {
+    if (step !== "retell" || !passage || !student) return;
+    void speak(t("Now tell the story in your own words."), student.lang);
+    if (!(db.demoMode && demo !== "live")) return;
+    const timer = window.setTimeout(() => acceptRetell(demo === "noisy" ? "hmm" : passage.text), 2000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
 
   useEffect(() => {
     if (step !== "question" || !passage || !student) return;
@@ -303,7 +333,7 @@ export function Assess() {
     <main className="min-h-screen">
       {step === "command" ? (
         <>
-          <Top title="Start a check" onBack={() => go("#/class")} />
+          <Top title={t("Start a check")} onBack={() => go("#/class")} />
           <div className="grid gap-4 pl-14 pr-4 py-4">
             <WisprField
               value={text}
@@ -321,22 +351,22 @@ export function Assess() {
             </button>
             {parsed.ready && student && level ? null : (
             <div className="grid grid-cols-3 gap-2" data-testid="command-chips">
-              <CommandChip label="Class" value={parsed.classId ? parsed.classId.toUpperCase() : "—"} on={Boolean(parsed.classId)} />
+              <CommandChip label={t("Class")} value={parsed.classId ? parsed.classId.toUpperCase() : "—"} on={Boolean(parsed.classId)} />
               <CommandChip
-                label="Child"
+                label={t("Child")}
                 value={parsed.students.length === 1 ? parsed.students[0].name : "—"}
                 on={parsed.students.length === 1}
               />
-              <CommandChip label="Level" value={parsed.level ? LEVEL_NAME[parsed.level] : "—"} on={Boolean(parsed.level)} />
+              <CommandChip label={t("Level")} value={parsed.level ? t(LEVEL_NAME[parsed.level]) : "—"} on={Boolean(parsed.level)} />
             </div>
             )}
             {text && !parsed.ready ? (
               <p className="text-[18px] leading-snug">
                 {parsed.students.length > 1
-                  ? "Two children match. Tap one."
+                  ? t("Two children match. Tap one.")
                   : parsed.level
-                    ? "Say a child in 3B."
-                    : "Say letters, words, sentences, paragraph or story."}
+                    ? t("Say a child in 3B.")
+                    : t("Say letters, words, sentences, paragraph or story.")}
               </p>
             ) : null}
             {parsed.students.length > 1 ? (
@@ -366,9 +396,9 @@ export function Assess() {
 
       {step === "pick" ? (
         <>
-          <Top title="Demo reading" onBack={() => (homeStudent ? go("#/home") : setStep("command"))} />
+          <Top title={t("Demo reading")} onBack={() => (homeStudent ? go("#/home") : setStep("command"))} />
           <div className="grid gap-3 pl-14 pr-4 py-4">
-            <p className="text-[18px] leading-snug">Pick a recorded child. The check uses their timing, not the room.</p>
+            <p className="text-[18px] leading-snug">{t("Pick a recorded child. The check uses their timing, not the room.")}</p>
             {DEMOS.map((item) => (
               <button
                 key={item.id}
@@ -377,8 +407,8 @@ export function Assess() {
                 className={`tap rounded-[10px] border-[1.5px] px-4 text-left ${demo === item.id ? "border-indigo bg-indigo text-chalk" : "border-indigo"}`}
                 onClick={() => setDemo(item.id)}
               >
-                <span className="block text-[20px] font-semibold">{item.label}</span>
-                <span className="block text-[16px]">{item.note}</span>
+                <span className="block text-[20px] font-semibold">{t(item.label)}</span>
+                <span className="block text-[16px]">{t(item.note)}</span>
               </button>
             ))}
             <BigButton
@@ -387,7 +417,7 @@ export function Assess() {
                 setStep("noise");
               }}
             >
-              Use this reading
+              {t("Use this reading")}
             </BigButton>
           </div>
         </>
@@ -402,14 +432,14 @@ export function Assess() {
             </div>
           ) : noiseBad ? (
             <div className="grid gap-4" data-testid="noise-loud">
-              <p className="text-[36px] font-bold leading-tight">Move to a quieter spot</p>
+              <p className="text-[36px] font-bold leading-tight">{t("Move to a quieter spot")}</p>
               <BigButton
                 onClick={() => {
                   setNoiseBad(false);
                   setNoiseTry((count) => count + 1);
                 }}
               >
-                Try again
+                {t("Try again")}
               </BigButton>
               <BigButton
                 testId="noise-anyway"
@@ -419,11 +449,11 @@ export function Assess() {
                   setStep("read");
                 }}
               >
-                Check anyway
+                {t("Check anyway")}
               </BigButton>
             </div>
           ) : (
-            <p className="text-[28px] font-bold">Listening to the room…</p>
+            <p className="text-[28px] font-bold">{t("Listening to the room…")}</p>
           )}
         </section>
       ) : null}
@@ -431,10 +461,11 @@ export function Assess() {
       {step === "read" && passage && student ? (
         <section className="flex h-[100dvh] flex-col px-4 pb-3 pt-4">
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <ReadingPane
+            <ReadAlong
               text={passage.text}
               lang={student.lang}
               words={words}
+              interim={interim}
               variants={db.variants}
               nudgeText={nudgeOn ? nudge(student.lang) : undefined}
             />
@@ -448,7 +479,7 @@ export function Assess() {
 
       {step === "question" && passage && student ? (
         <section className="grid gap-4 pl-14 pr-4 py-8" data-testid="question">
-          <p className="text-[18px] font-semibold text-indigo">Question {qIndex + 1}</p>
+          <p className="text-[18px] font-semibold text-indigo">{t("Question {n}", { n: qIndex + 1 })}</p>
           <p className="text-[28px] font-bold leading-snug" lang={student.lang}>
             {passage.questions?.[qIndex]?.prompt}
           </p>
@@ -458,7 +489,7 @@ export function Assess() {
               {heardAnswer}
             </p>
           ) : (
-            <p className="text-[18px]">Listening…</p>
+            <p className="text-[18px]">{t("Listening…")}</p>
           )}
           {!(db.demoMode && demo !== "live") ? (
             <BigButton
@@ -466,8 +497,20 @@ export function Assess() {
                 void listenOnce(student.lang).then((answer) => acceptAnswer(answer || "…"));
               }}
             >
-              Listen to the answer
+              {t("Listen to the answer")}
             </BigButton>
+          ) : null}
+        </section>
+      ) : null}
+
+      {step === "retell" && passage && student ? (
+        <section className="grid gap-4 pl-14 pr-4 py-8" data-testid="retell">
+          <p className="text-[28px] font-bold leading-snug">{t("Now tell the story in your own words.")}</p>
+          <p className="text-[24px] text-leaf" lang={student.lang}>
+            {heardAnswer || t("Listening…")}
+          </p>
+          {!(db.demoMode && demo !== "live") ? (
+            <BigButton onClick={() => void listenOnce(student.lang, 15000).then((text) => acceptRetell(text || "…"))}>{t("Start retelling")}</BigButton>
           ) : null}
         </section>
       ) : null}
@@ -514,12 +557,13 @@ function Confirm({
   onYes: () => void;
   onNo: () => void;
 }) {
+  const { t } = useT();
   return (
     <section className="grid gap-3 rounded-[4px] border border-rule bg-white p-4" data-testid="confirm">
       <div className="grid grid-cols-3 gap-2">
-        <CommandChip label="Class" value="3B" on />
-        <CommandChip label="Child" value={student.name} on />
-        <CommandChip label="Level" value={LEVEL_NAME[level]} on />
+        <CommandChip label={t("Class")} value="3B" on />
+        <CommandChip label={t("Child")} value={student.name} on />
+        <CommandChip label={t("Level")} value={t(LEVEL_NAME[level])} on />
       </div>
       {choices.length > 1 ? (
         <div className="grid gap-2">
@@ -531,7 +575,7 @@ function Confirm({
               onClick={() => onPickPassage(item.id)}
             >
               {item.title}
-              {item.custom ? " · yours" : ""}
+              {item.custom ? t(" · yours") : ""}
             </button>
           ))}
         </div>
@@ -544,7 +588,7 @@ function Confirm({
           ✗
         </button>
       </div>
-      {demoMode ? <p className="text-[16px]">Next you can pick a demo reading.</p> : null}
+      {demoMode ? <p className="text-[16px]">{t("Next you can pick a demo reading.")}</p> : null}
     </section>
   );
 }
@@ -564,6 +608,7 @@ function ChildResult({
   attempts: Attempt[];
   approx: boolean;
 }) {
+  const { t } = useT();
   const level = passage?.level ?? "story";
   const stats = parentStats(student, attempts);
   const practiseStops = attempt.diagnosis === "phrasing";
@@ -572,22 +617,22 @@ function ChildResult({
     : praise(student.lang, bestSkill(attempt, level), practiseStops ? "" : attempt.practiceWord);
   const punct = attempt.punctuation.total ? attempt.punctuation.hit / attempt.punctuation.total : 1;
   const skills = [
-    { label: "Sounds", ratio: attempt.accuracy },
-    { label: "Steady", ratio: Math.min(1, attempt.wcpm / BENCHMARK[level]) },
-    { label: "Pauses", ratio: punct },
+    { label: t("Sounds"), ratio: attempt.accuracy },
+    { label: t("Steady"), ratio: Math.min(1, attempt.wcpm / BENCHMARK[level]) },
+    { label: t("Pauses"), ratio: punct },
   ];
-  if (attempt.comprehension !== null) skills.push({ label: "Story", ratio: attempt.comprehension });
+  if (attempt.comprehension !== null) skills.push({ label: t("Story"), ratio: attempt.comprehension });
 
   return (
     <section className="grid gap-4 pl-14 pr-4 py-6" data-testid="child-result">
       {attempt.unclear ? (
         <>
-          <h2 className="text-[36px] font-bold leading-tight">Unclear audio — retest</h2>
+          <h2 className="text-[36px] font-bold leading-tight">{t("Unclear audio — retest")}</h2>
           <p className="text-[22px] leading-snug" lang={student.lang}>
             {unclearSpeech(student.lang)}
           </p>
           <SpeakerButton onClick={() => void speak(unclearSpeech(student.lang), student.lang)} />
-          <BigButton onClick={() => go(home ? `#/home/${student.id}` : "#/test")}>Try again</BigButton>
+          <BigButton onClick={() => go(home ? `#/home/${student.id}` : "#/test")}>{t("Try again")}</BigButton>
         </>
       ) : (
         <>
@@ -599,7 +644,7 @@ function ChildResult({
               </div>
             ))}
           </div>
-          {approx ? <p className="text-[14px]">Speed is approximate (browser speech)</p> : null}
+          {approx ? <p className="text-[14px]">{t("Speed is approximate (browser speech)")}</p> : null}
           <p className="text-[26px] font-bold leading-snug" lang={student.lang} data-testid="praise">
             {line}
           </p>
@@ -613,7 +658,7 @@ function ChildResult({
               </p>
               <p className="mt-2 text-[16px] text-chalk/80">{stats.english}</p>
               <div className="mt-4">
-                <SpeakerButton label="Hear it again" onClick={() => void speak(stats.text, student.lang)} />
+                <SpeakerButton label={t("Hear it again")} onClick={() => void speak(stats.text, student.lang)} />
               </div>
             </div>
           ) : null}
@@ -621,15 +666,15 @@ function ChildResult({
             tone="paper"
             onClick={() => go(`#/practice/${student.id}?mode=${attempt.diagnosis ?? "decoding"}`)}
           >
-            {practiseStops ? "Practise the stops" : `Practise ${attempt.practiceWord}`}
+            {practiseStops ? t("Practise the stops") : t("Practise {w}", { w: attempt.practiceWord })}
           </BigButton>
           {home ? (
             <BigButton tone="paper" onClick={() => go("#/home")}>
-              Back home
+              {t("Back home")}
             </BigButton>
           ) : (
             <BigButton testId="open-card" onClick={() => go(`#/result/${attempt.id}`)}>
-              Teacher card
+              {t("Teacher card")}
             </BigButton>
           )}
         </>

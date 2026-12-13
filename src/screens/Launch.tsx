@@ -1,23 +1,43 @@
 import { go } from "../router";
 import { indianEngineConfigured } from "../speech/stt";
 import { useStore } from "../store";
-import { BigButton, IconBook, IconHouse } from "../ui";
+import { useT } from "../i18n";
+import { BigButton, IconBook, IconHouse, LangSwitch } from "../ui";
 
 export function Launch() {
   const { db, update, reset } = useStore();
+  const { t } = useT();
   return (
     <main className="flex min-h-screen flex-col pl-14 pr-4 py-8">
       <p className="text-[40px] font-bold leading-tight text-indigo" lang="kn">
         ಪಢಾಯಿ ಚೆಕ್
       </p>
       <h1 className="mt-1 text-[26px] font-semibold leading-tight">Padhai Check</h1>
-      <p className="mt-3 max-w-[22ch] text-[19px] leading-snug">Listen for a minute. See who needs you, and why.</p>
+      <p className="mt-3 max-w-[22ch] text-[19px] leading-snug">{t("Listen for a minute. See who needs you, and why.")}</p>
+      <div className="mt-4">
+        <LangSwitch />
+      </div>
       <div className="mt-8 grid gap-3">
         <BigButton testId="launch-teacher" onClick={() => go("#/class")}>
-          <IconBook /> I'm the teacher
+          <IconBook /> {t("I'm the teacher")}
         </BigButton>
         <BigButton testId="launch-home" tone="paper" onClick={() => go("#/home")}>
-          <IconHouse /> Reading at home
+          <IconHouse /> {t("Reading at home")}
+        </BigButton>
+        <BigButton testId="launch-school" tone="paper" onClick={() => go("#/school")}>
+          {t("I'm the head teacher")}
+        </BigButton>
+        <BigButton testId="launch-district" tone="paper" onClick={() => go("#/district")}>
+          {t("Block / district office")}
+        </BigButton>
+        <BigButton testId="launch-india" tone="paper" onClick={() => go("#/india")}>
+          {t("India view")}
+        </BigButton>
+        <BigButton testId="launch-self" tone="paper" onClick={() => go("#/self")}>
+          {t("Check my own reading")}
+        </BigButton>
+        <BigButton testId="launch-numeracy" tone="paper" onClick={() => go("#/numeracy")}>
+          {t("Numbers check")}
         </BigButton>
       </div>
       <button
@@ -26,14 +46,14 @@ export function Launch() {
         className="tap mt-8 flex items-center justify-between rounded-[10px] border-[1.5px] border-indigo px-4 text-[18px] font-semibold text-indigo"
         onClick={() => update((current) => ({ ...current, demoMode: !current.demoMode }))}
       >
-        <span>Demo mode</span>
-        <span className={`rounded-[10px] px-3 py-0.5 ${db.demoMode ? "bg-leaf text-chalk" : "border border-ink/40 text-ink"}`}>{db.demoMode ? "On" : "Off"}</span>
+        <span>{t("Demo mode")}</span>
+        <span className={`rounded-[10px] px-3 py-0.5 ${db.demoMode ? "bg-leaf text-chalk" : "border border-ink/40 text-ink"}`}>{db.demoMode ? t("On") : t("Off")}</span>
       </button>
       <button type="button" className="tap mt-2 self-start text-[17px] font-semibold text-indigo underline" onClick={reset}>
-        Reset demo data
+        {t("Reset demo data")}
       </button>
       <section className="mt-6" data-testid="sample-lines">
-        <p className="text-[17px] font-semibold text-indigo">Say one of these to start a check</p>
+        <p className="text-[17px] font-semibold text-indigo">{t("Say one of these to start a check")}</p>
         <ul className="mt-1">
           <li lang="en" className="row flex items-center py-2 text-[17px] leading-snug">
             class teen bee, Ravi ka story wala, start karo
@@ -48,16 +68,16 @@ export function Launch() {
       </section>
       <div className="mt-6 grid gap-2 text-[16px] leading-snug">
         <p data-testid="privacy">
-          Class records stay on this phone. Live mode uses the browser's speech service unless your school sets its own engine.
+          {t("Class records stay on this phone. Live mode uses the browser's speech service unless your school sets its own engine.")}
         </p>
         <p>
           {db.demoMode
-            ? "Demo readings are playing. Turn demo mode off to use the microphone."
+            ? t("Demo readings are playing. Turn demo mode off to use the microphone.")
             : indianEngineConfigured()
-              ? "Child listening uses the Indian speech engine, with word times."
-              : "Word timing is approximate until an Indian engine URL is set."}
+              ? t("Child listening uses the Indian speech engine, with word times.")
+              : t("Word timing is approximate until an Indian engine URL is set.")}
         </p>
-        <p data-testid="limits">No login. Add this page to the home screen to open it like an app.</p>
+        <p data-testid="limits">{t("No login. Add this page to the home screen to open it like an app.")}</p>
       </div>
     </main>
   );

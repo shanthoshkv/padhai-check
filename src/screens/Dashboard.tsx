@@ -1,21 +1,34 @@
 import { useState } from "react";
-import { heatmap, needLine, trend, whoNeedsMe } from "../score/classview";
-import { aserLine } from "../score/aser";
-import { parseAddStudent, parseTeacherCommand, parseVisit } from "../score/commands";
+import { heatmap, trend, whoNeedsMe } from "../score/classview";
+import { ASER_LEVELS, nipunTarget, aserLevel, aserLine, type AserLevel } from "../score/aser";
+import { parseAddStudent, parseTeacherCommand, parseVisit, romanize } from "../score/commands";
+import { earlyWarnings } from "../score/warning";
+import { suggestNext, soundParts } from "../score/curriculum";
+import { generatePractice } from "../score/generate";
+import { groupByNeed, pairReaders, soundOfWeek } from "../score/groups";
 import { listenOnce } from "../speech/stt";
 import { go } from "../router";
 import { addAbsence, addStudent, addVisit, latestCheck } from "../storage";
+import { needLineT, useT } from "../i18n";
 import { useStore } from "../store";
-import type { Diagnosis } from "../types";
+import type { Diagnosis, Lang, Passage, Student } from "../types";
 import { DIAGNOSIS_NAME } from "../types";
-import { BigButton, DiagnosisIcon, Mark, Top, WisprField } from "../ui";
+import { BigButton, DiagnosisIcon, LangSwitch, Mark, Top, WisprField } from "../ui";
+
+function majorityLang(students: Student[]): Lang {
+  const n: Record<string, number> = {};
+  for (const s of students) n[s.lang] = (n[s.lang] ?? 0) + 1;
+  return (Object.keys(n).sort((a, b) => n[b] - n[a])[0] as Lang) ?? "kn";
+}
 
 const WEAK: Diagnosis[] = ["decoding", "comprehension"];
 const ORDER: Diagnosis[] = ["decoding", "speed", "phrasing", "comprehension"];
 
 export function Dashboard() {
   const { db, update } = useStore();
+  const { t } = useT();
   const needs = whoNeedsMe(db.students, db.attempts, Date.now(), db.visits, db.absences);
+  const warnings = earlyWarnings(db.students, db.attempts);
   const cells = heatmap(db.students, db.attempts, db.notes);
   const [sound, setSound] = useState<string | null>(null);
   const [visitText, setVisitText] = useState("");
@@ -24,6 +37,27 @@ export function Dashboard() {
   const [weakOnly, setWeakOnly] = useState(false);
   const [heard, setHeard] = useState("");
   const [listening, setListening] = useState(false);
+  const [filterOn, setFilterOn] = useState(false);
+  const [below, setBelow] = useState<AserLevel | null>(null);
+  const [nextFor, setNextFor] = useState<{ student: string; passage: Passage } | null>(null);
+  const [saved, setSaved] = useState(false);
+  const target = nipunTarget(db.meta?.grade);
+  const belowLabel = below ? t("below {x} level", { x: below }) : t("below {x} WCPM (NIPUN)", { x: target });
+  const belowRows = db.students.flatMap((student) => {
+    const attempt = latestCheck(db, student.id);
+    if (!attempt) return [];
+    const level = aserLevel(attempt.levelAssigned, attempt.accuracy);
+    const isBelow = below ? ASER_LEVELS.indexOf(level) < ASER_LEVELS.indexOf(below) : attempt.wcpm < target;
+    return isBelow ? [{ student, level, wcpm: Math.round(attempt.wcpm) }] : [];
+  });
+  const rows = db.students.map((student) => {
+    const a = latestCheck(db, student.id);
+    return { student, diagnosis: a?.diagnosis ?? null, wcpm: a && !a.unclear ? a.wcpm : null };
+  });
+  const groups = groupByNeed(rows);
+  const pairs = pairReaders(rows);
+  const week = soundOfWeek(db.students, db.passages);
+  const drill = (ids: string[], mode: Diagnosis) => go(`#/practice/${ids[0]}?mode=${mode}`);
   const chosen = cells.find((cell) => cell.sound === sound);
   const maxCount = Math.max(1, ...cells.map((cell) => cell.count));
 
@@ -32,29 +66,55 @@ export function Dashboard() {
     const text = await listenOnce("en", 6000);
     setListening(false);
     setHeard(text);
+    setSaved(false);
+    setNextFor(null);
     const cmd = parseTeacherCommand(text, db.students);
-    if (!cmd) return setNotice("Did not understand. Try: next child, mark Ravi absent, show weak readers.");
-    if (cmd.kind === "absent") {
+    if (!cmd) return setNotice(t("Did not understand. Try: next child, mark Ravi absent, show weak readers, who is below word level, make practice for ka sound, what should Ravi read next, open syllabus."));
+    if (cmd.kind === "filter") {
+      setBelow(cmd.level);
+      setFilterOn(true);
+      setNotice("");
+      document.getElementById("below-filter")?.scrollIntoView();
+    } else if (cmd.kind === "open") {
+      setNotice(`Opening ${cmd.label}.`);
+      go(cmd.to);
+    } else if (cmd.kind === "readnext") {
+      const passage = suggestNext(cmd.student, db);
+      setNextFor(passage ? { student: cmd.student.id, passage } : null);
+      setNotice(passage ? "" : `No passage found for ${cmd.student.name}.`);
+    } else if (cmd.kind === "practice") {
+      const lang = cmd.student?.lang ?? majorityLang(db.students);
+      const roman = romanize(cmd.sound);
+      const known = db.passages.flatMap((p) => p.sounds ?? []).filter((s) => soundParts(s).some((part) => romanize(part) === roman));
+      const passage = [cmd.sound, ...known].map((s) => generatePractice(s, lang, db)).find(Boolean);
+      if (!passage) return setNotice(`No words with the ${cmd.sound} sound in the library yet. Dictate a passage that has it.`);
+      update((current) => ({ ...current, passages: [...current.passages.filter((p) => p.id !== passage.id), passage] }));
+      setNotice(`Practice for ${cmd.sound} saved.`);
+      setSaved(true);
+    } else if (cmd.kind === "absent") {
       update((current) => addAbsence(current, cmd.student.id));
-      setNotice(`${cmd.student.name} is absent today.`);
+      setNotice(t("{n} is absent today.", { n: cmd.student.name }));
     } else if (cmd.kind === "weak") {
       setWeakOnly(true);
-      setNotice("Showing weak readers.");
+      setNotice(t("Showing weak readers."));
       document.getElementById("by-diagnosis")?.scrollIntoView();
     } else if (needs[0]) {
       setNotice(`Opening check for ${needs[0].student.name}.`);
       go(`#/test?student=${needs[0].student.id}`);
-    } else setNotice("No one needs you today.");
+    } else setNotice(t("No one needs you today."));
   }
 
   return (
     <main data-testid="dashboard" className="pb-4">
-      <Top title="Class 3B" onBack={() => go("#/")} />
+      <Top title={t("Class {c}", { c: "3B" })} onBack={() => go("#/")} />
+      <div className="pl-14 pr-4 pt-3">
+        <LangSwitch />
+      </div>
       <div className="grid gap-5 pl-14 pr-4 py-4">
         <section>
-          <h2 className="text-[26px] font-bold text-indigo">Who needs me today</h2>
+          <h2 className="text-[26px] font-bold text-indigo">{t("Who needs me today")}</h2>
           <p className="mt-1 text-[17px]" data-testid="who-needs-line">
-            {needLine(needs)}
+            {needLineT(t, needs)}
           </p>
           <ul className="mt-2" data-testid="who-needs">
             {needs.map((row) => (
@@ -74,7 +134,7 @@ export function Dashboard() {
                     <span className="block text-[20px] font-semibold" lang={row.student.lang}>
                       {row.student.name}
                     </span>
-                    <span className="block text-[16px] text-ink/80">{row.reason}</span>
+                    <span className="block text-[16px] text-ink/80">{t(row.reason)}</span>
                   </span>
                 </button>
                 <div className="mt-1 grid grid-cols-2 gap-2">
@@ -83,10 +143,10 @@ export function Dashboard() {
                     className="tap rounded-[10px] border-[1.5px] border-indigo px-2 text-[16px] font-semibold text-indigo"
                     onClick={() => {
                       update((current) => addVisit(current, row.student.id));
-                      setNotice(`Sat with ${row.student.name}`);
+                      setNotice(t("Sat with {n}", { n: row.student.name }));
                     }}
                   >
-                    Sat together
+                    {t("Sat together")}
                   </button>
                   <button
                     type="button"
@@ -94,33 +154,86 @@ export function Dashboard() {
                     className="tap rounded-[10px] border-[1.5px] border-redpen px-2 text-[16px] font-semibold text-redpen"
                     onClick={() => {
                       update((current) => addAbsence(current, row.student.id));
-                      setNotice(`${row.student.name} is absent today.`);
+                      setNotice(t("{n} is absent today.", { n: row.student.name }));
                     }}
                   >
-                    Absent today
+                    {t("Absent today")}
                   </button>
                 </div>
               </li>
             ))}
           </ul>
           {notice ? <p className="mt-2 text-[18px] text-leaf">{notice}</p> : null}
+          {saved ? (
+            <button type="button" className="mt-1 text-[16px] underline" onClick={() => go("#/content")}>
+              {t("Open passage library")}
+            </button>
+          ) : null}
+          {nextFor ? (
+            <div className="mt-2 grid gap-2" data-testid="read-next">
+              <p className="text-[18px]">{t("Read next: {t}", { t: nextFor.passage.title })}</p>
+              <BigButton tone="paper" onClick={() => go(`#/test?student=${nextFor.student}&passage=${nextFor.passage.id}`)}>
+                {t("Start check")}
+              </BigButton>
+            </div>
+          ) : null}
         </section>
 
+        {warnings.length ? (
+          <section data-testid="early-warning">
+            <h2 className="text-[22px] font-bold text-indigo">{t("Needs a closer look")}</h2>
+            <ul className="mt-1">
+              {warnings.map((w) => (
+                <li key={w.student.id} className="row py-1">
+                  <button type="button" className="text-left" onClick={() => go(`#/student/${w.student.id}`)}>
+                    <span className="block text-[18px] font-semibold" lang={w.student.lang}>{w.student.name}</span>
+                    <span className="block text-[15px] text-ink/80">{t(w.reason)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {filterOn ? (
+          <section id="below-filter" data-testid="below-filter">
+            <p className="text-[18px] font-semibold">{t("Showing: {x}", { x: belowLabel })}</p>
+            <button type="button" className="text-left text-[16px] underline" onClick={() => setFilterOn(false)}>
+              {t("Clear filter")}
+            </button>
+            <ul className="mt-1">
+              {belowRows.map((row) => (
+                <li key={row.student.id} className="row">
+                  <button
+                    type="button"
+                    className="tap flex min-h-[52px] w-full items-center justify-between text-left text-[18px]"
+                    onClick={() => go(`#/student/${row.student.id}`)}
+                  >
+                    <span lang={row.student.lang}>{row.student.name}</span>
+                    <span className="font-semibold">{row.level} · {row.wcpm} WCPM</span>
+                  </button>
+                </li>
+              ))}
+              {belowRows.length === 0 ? <li className="row text-[16px] text-ink/70">{t("Nobody checked is below this.")}</li> : null}
+            </ul>
+          </section>
+        ) : null}
+
         <BigButton testId="start-check" onClick={() => go("#/test")}>
-          Start a check
+          {t("Start a check")}
         </BigButton>
         <div>
           <BigButton tone="paper" onClick={() => void listen()}>
-            {listening ? "Listening..." : "Voice command"}
+            {listening ? t("Listening...") : t("Voice command")}
           </BigButton>
-          {heard ? <p className="mt-1 text-[16px]">Heard: {heard}</p> : null}
+          {heard ? <p className="mt-1 text-[16px]">{t("Heard: {x}", { x: heard })}</p> : null}
         </div>
 
         <section className="grid gap-3" id="by-diagnosis">
-          <h2 className="text-[22px] font-bold text-indigo">The class</h2>
+          <h2 className="text-[22px] font-bold text-indigo">{t("The class")}</h2>
           {weakOnly ? (
             <button type="button" className="text-left text-[16px] underline" onClick={() => setWeakOnly(false)}>
-              Weak readers only. Show all.
+              {t("Weak readers only. Show all.")}
             </button>
           ) : null}
           {ORDER.filter((diagnosis) => !weakOnly || WEAK.includes(diagnosis)).map((diagnosis) => {
@@ -128,7 +241,7 @@ export function Dashboard() {
             return (
               <div key={diagnosis}>
                 <h3 className="flex items-center gap-2 text-[18px] font-semibold text-indigo">
-                  <DiagnosisIcon name={diagnosis} /> {DIAGNOSIS_NAME[diagnosis]}
+                  <DiagnosisIcon name={diagnosis} /> {t(DIAGNOSIS_NAME[diagnosis])}
                 </h3>
                 <ul className="mt-1">
                   {students.map((student) => {
@@ -152,7 +265,7 @@ export function Dashboard() {
                       </li>
                     );
                   })}
-                  {students.length === 0 ? <li className="row flex items-center text-[16px] text-ink/70">Nobody in this group today.</li> : null}
+                  {students.length === 0 ? <li className="row flex items-center text-[16px] text-ink/70">{t("Nobody in this group today.")}</li> : null}
                 </ul>
               </div>
             );
@@ -160,9 +273,9 @@ export function Dashboard() {
         </section>
 
         <details className="border-b border-rule">
-          <summary className="tap flex cursor-pointer items-center text-[18px] font-semibold text-indigo">Note a visit</summary>
+          <summary className="tap flex cursor-pointer items-center text-[18px] font-semibold text-indigo">{t("Note a visit")}</summary>
         <section className="grid gap-2 pb-3">
-          <h2 className="sr-only">Visit note</h2>
+          <h2 className="sr-only">{t("Note a visit")}</h2>
           <div className="grid gap-2">
             <WisprField value={visitText} onChange={setVisitText} example="Sat with Imran" testId="visit-field" />
             <BigButton
@@ -170,46 +283,89 @@ export function Dashboard() {
               onClick={() => {
                 const student = parseVisit(visitText, db.students);
                 if (!student) {
-                  setNotice("Say who you sat with.");
+                  setNotice(t("Say who you sat with."));
                   return;
                 }
                 update((current) => addVisit(current, student.id));
-                setNotice(`Sat with ${student.name}`);
+                setNotice(t("Sat with {n}", { n: student.name }));
                 setVisitText("");
               }}
             >
-              Save the visit
+              {t("Save the visit")}
             </BigButton>
           </div>
         </section>
         </details>
         <details className="border-b border-rule">
-          <summary className="tap flex cursor-pointer items-center text-[18px] font-semibold text-indigo">Add a child</summary>
+          <summary className="tap flex cursor-pointer items-center text-[18px] font-semibold text-indigo">{t("Add a child")}</summary>
         <section className="grid gap-2 pb-3">
-          <h2 className="sr-only">Add a child</h2>
+          <h2 className="sr-only">{t("Add a child")}</h2>
           <WisprField value={childText} onChange={setChildText} example="Add Priya, Kannada, class 3B" testId="add-student-field" />
           <BigButton
             tone="paper"
             onClick={() => {
               const added = parseAddStudent(childText);
               if (!added) {
-                setNotice("Say add, the name, and Kannada, Hindi, or English.");
+                setNotice(t("Say add, the name, and Kannada, Hindi, or English."));
                 return;
               }
               update((current) => addStudent(current, added.name, added.lang));
-              setNotice(`${added.name} joined class 3B.`);
+              setNotice(t("{n} joined class {c}.", { n: added.name, c: "3B" }));
               setChildText("");
             }}
           >
-            Add to class 3B
+            {t("Add to class {c}", { c: "3B" })}
           </BigButton>
         </section>
 
         </details>
+        <details className="border-b border-rule" data-testid="groups">
+          <summary className="tap flex cursor-pointer items-center text-[18px] font-semibold text-indigo">{t("Practice groups today")}</summary>
+          <section className="grid gap-3 pb-3">
+            {groups.map((g) => (
+              <div key={g.diagnosis} className="rounded-[10px] border-[1.5px] border-indigo/40 px-3 py-2" data-testid="group-card">
+                <h3 className="text-[20px] font-bold text-indigo">{t(DIAGNOSIS_NAME[g.diagnosis])}</h3>
+                <p className="text-[18px]">{g.students.map((s) => s.name).join(", ")}</p>
+                <ol className="list-decimal pl-5 text-[16px]">
+                  {g.plan.map((step) => (
+                    <li key={step}>{t(step)}</li>
+                  ))}
+                </ol>
+                <BigButton tone="paper" onClick={() => drill(g.students.map((s) => s.id), g.diagnosis)}>
+                  {t("Practice passage")}{g.sound ? ` ${g.sound}` : ""}
+                </BigButton>
+              </div>
+            ))}
+            {pairs.length ? <h3 className="text-[20px] font-bold text-indigo">{t("Peer reading pairs")}</h3> : null}
+            <ul className="text-[18px]" data-testid="pairs">
+              {pairs.map((p) => (
+                <li key={p.weak.id}>
+                  {p.strong.name} {t("reads with")} {p.weak.name}{p.focus ? ` — ${t("focus")}: ${p.focus}` : ""}
+                </li>
+              ))}
+            </ul>
+            {week ? (
+              <div className="rounded-[10px] border-[1.5px] border-indigo/40 px-3 py-2" data-testid="sound-week">
+                <h3 className="text-[20px] font-bold text-indigo">{t("Sound of the week")}: {week.sound}</h3>
+                <p className="text-[16px]">{t(week.count === 1 ? "{n} child" : "{n} children", { n: week.count })}</p>
+                <p className="text-[18px]">{week.words.join(" · ")}</p>
+                <BigButton
+                  tone="paper"
+                  onClick={() => {
+                    const ids = db.students.filter((s) => s.problemSounds.includes(week.sound)).map((s) => s.id);
+                    drill(ids, "decoding");
+                  }}
+                >
+                  {t("Start class drill")}
+                </BigButton>
+              </div>
+            ) : null}
+          </section>
+        </details>
         <details className="border-b border-rule">
-          <summary className="tap flex cursor-pointer items-center text-[18px] font-semibold text-indigo">Problem sounds</summary>
+          <summary className="tap flex cursor-pointer items-center text-[18px] font-semibold text-indigo">{t("Problem sounds")}</summary>
         <section className="pb-3">
-          <h2 className="sr-only">Problem sounds</h2>
+          <h2 className="sr-only">{t("Problem sounds")}</h2>
           <div className="mt-2 grid grid-cols-3 gap-2" data-testid="heatmap">
             {cells.map((cell) => (
               <button
@@ -226,7 +382,7 @@ export function Dashboard() {
           <ul className="mt-2 grid gap-1 text-[18px]" data-testid="sound-counts">
             {cells.map((cell) => (
               <li key={cell.sound}>
-                {cell.sound} — {cell.count} {cell.count === 1 ? "child" : "children"}
+                {cell.sound} — {t(cell.count === 1 ? "{n} child" : "{n} children", { n: cell.count })}
               </li>
             ))}
           </ul>
@@ -239,10 +395,10 @@ export function Dashboard() {
                   .join(", ")}
               </p>
               <BigButton tone="paper" onClick={() => go(`#/variants?pair=${encodeURIComponent(chosen.sound)}`)}>
-                Teach this sound
+                {t("Teach this sound")}
               </BigButton>
               <BigButton tone="paper" onClick={() => go(`#/practice/${chosen.studentIds[0]}?mode=decoding`)}>
-                Drill these children
+                {t("Drill these children")}
               </BigButton>
             </div>
           ) : null}
@@ -250,10 +406,10 @@ export function Dashboard() {
 
         </details>
         <details className="border-b border-rule">
-          <summary className="tap flex cursor-pointer items-center text-[18px] font-semibold text-indigo">Four weeks of WCPM</summary>
+          <summary className="tap flex cursor-pointer items-center text-[18px] font-semibold text-indigo">{t("Four weeks of WCPM")}</summary>
         <section className="pb-3">
-          <h2 className="sr-only">Four weeks of WCPM</h2>
-          <p className="text-[16px]">Practice reads are included.</p>
+          <h2 className="sr-only">{t("Four weeks of WCPM")}</h2>
+          <p className="text-[16px]">{t("Practice reads are included.")}</p>
           <ul className="mt-3 grid gap-3">
             {db.students.map((student) => {
               const bars = trend(db.attempts, student.id);
@@ -282,13 +438,25 @@ export function Dashboard() {
         </details>
         <div className="grid gap-2">
           <BigButton tone="paper" onClick={() => go("#/passage")}>
-            Dictate a passage
+            {t("Dictate a passage")}
+          </BigButton>
+          <BigButton tone="paper" onClick={() => go("#/content")}>
+            {t("Passage library")}
+          </BigButton>
+          <BigButton tone="paper" onClick={() => go("#/curriculum")}>
+            {t("Syllabus map")}
+          </BigButton>
+          <BigButton tone="paper" onClick={() => go("#/benchmark")}>
+            {t("Accuracy check")}
           </BigButton>
           <BigButton tone="paper" onClick={() => go("#/variants")}>
-            Add a sound pair
+            {t("Add a sound pair")}
+          </BigButton>
+          <BigButton tone="paper" onClick={() => go("#/mela")}>
+            {t("Reading Mela")}
           </BigButton>
           <BigButton onClick={() => go("#/report")}>
-            Class sheet
+            {t("Class sheet")}
           </BigButton>
         </div>
       </div>

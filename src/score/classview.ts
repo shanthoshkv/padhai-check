@@ -43,7 +43,7 @@ export function whoNeedsMe(
       rank = 3;
       reason = "Reading got slower";
     }
-    return { student, rank, reason };
+    return { student, rank, reason, age };
   });
   return rows
     .filter(
@@ -52,8 +52,9 @@ export function whoNeedsMe(
         !visitedToday(visits, row.student.id, now) &&
         !visitedToday(absences, row.student.id, now),
     )
-    .sort((a, b) => a.rank - b.rank || a.student.id.localeCompare(b.student.id))
-    .slice(0, 4);
+    .sort((a, b) => a.rank - b.rank || b.age - a.age || a.student.id.localeCompare(b.student.id))
+    .slice(0, 4)
+    .map(({ age: _age, ...row }) => row); // longest-unheard first within a rank
 }
 
 export function needLine(needs: Need[]): string {

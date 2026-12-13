@@ -21,3 +21,40 @@ export function tagSounds(text: string): string[] {
   }
   return [...new Set(found)];
 }
+
+const MOODS = ["tired", "sleepy", "confident", "shy", "nervous", "happy", "distracted", "hungry", "excited", "bored", "sick", "upset"];
+
+export interface ParsedNote {
+  sounds: string[];
+  tags: string[];
+}
+
+/** Structured tags from a dictated note: known sounds, "confuses x/y", mood words. */
+export function parseNote(text: string, known: string[] = []): ParsedNote {
+  const low = text.toLowerCase();
+  const pairs = tagSounds(text);
+  const sounds = new Set<string>();
+  for (const k of known) if (k && (/^[a-z]+$/i.test(k) ? new RegExp(`(^|[^a-z])${k.toLowerCase()}($|[^a-z])`).test(low) : low.includes(k.toLowerCase()))) sounds.add(k);
+  for (const p of pairs) sounds.add(p);
+  const tags = [
+    ...pairs.map((p) => `confuses ${p}`),
+    ...[...sounds].filter((s) => !pairs.includes(s)),
+    ...MOODS.filter((m) => new RegExp(`\\b${m}\\b`).test(low)),
+  ];
+  return { sounds: [...sounds], tags: [...new Set(tags)] };
+}
+
+/** Dictated story transcript to clean sentences: collapse spaces, capitalise, end each with a full stop. */
+export function cleanStory(raw: string): string {
+  const parts = raw
+    .replace(/\s+/g, " ")
+    .split(/(?<=[.!?।])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return parts
+    .map((s) => {
+      const c = s.charAt(0).toUpperCase() + s.slice(1);
+      return /[.!?।]$/.test(c) ? c : `${c}.`;
+    })
+    .join(" ");
+}

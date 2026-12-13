@@ -53,7 +53,15 @@ VITE_STT_URL=https://your-stt/transcribe docker compose up --build
 - The class lives in `localStorage`, and recordings live in IndexedDB on that one device. **Clearing the browser deletes the class.**
 - To back up, open the Report and tap **Save the class file**. The report shows when you last saved. **Open a class file** restores it or moves it to another device.
 - If storage fills up, the app warns you to export.
+- India map (`src/score/indiaMap.ts`): state boundaries from [udit-001/india-maps-data](https://github.com/udit-001/india-maps-data) (curated from public Census/Survey of India data; repo declares no license), simplified by script; shows India's official boundary.
 
 ## Stack
 
 React 18, TypeScript, Vite, Tailwind, Vitest. Installable PWA with an offline shell. Served by nginx in Docker.
+
+## Roadmap
+
+- **APAAR ID** (portable student record): not stored today. It is sensitive personal data under the DPDP Act 2023 and needs consent design first.
+- **On-device Indian STT** (AI4Bharat models) so offline schools need no network.
+- **Real VSK integration**: needs a state MoU; today's export is file-based.
+- **Live Bhashini validation**: the proxy exists but is untested against the live service.

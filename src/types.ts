@@ -29,6 +29,8 @@ export interface AlignedToken {
   pitchRise?: boolean;
   pauseHit?: boolean | null;
   hesitationBefore?: boolean;
+  /** Teacher's correction of `status`; also the human label for the benchmark. */
+  teacherStatus?: TokenStatus;
 }
 
 export interface Question {
@@ -45,6 +47,23 @@ export interface Passage {
   questions?: Question[];
   custom?: boolean;
   practice?: boolean;
+  /** Curriculum tags: school grade (1-5), textbook chapter, target sounds. */
+  grade?: number;
+  chapter?: string;
+  sounds?: string[];
+  /** Who the passage is for. Missing means "child". */
+  audience?: "child" | "teen" | "adult" | "college" | "pro";
+  /** DIKSHA textbook content link for this chapter. */
+  diksha?: string;
+}
+
+export interface ClassMeta {
+  school: string;
+  className: string;
+  grade: number;
+  teacher: string;
+  /** 11-digit UDISE+ school code. */
+  udise?: string;
 }
 
 export interface Student {
@@ -80,6 +99,10 @@ export interface Attempt {
   audioId?: string;
   source?: "check" | "practice";
   diagnosisLocked?: boolean;
+  /** Teacher reviewed every word by ear; alignment teacherStatus values are labels. */
+  reviewed?: boolean;
+  /** Retell comprehension: fraction of key words covered (0-1). */
+  retell?: number;
 }
 
 export interface VoiceNote {
@@ -122,6 +145,8 @@ export interface DB {
   visits: Visit[];
   absences: Visit[];
   practices: PracticeRecord[];
+  meta?: ClassMeta;
+  uiLang?: Lang;
 }
 
 export const LEVELS: Level[] = ["letters", "words", "sentences", "paragraph", "story"];

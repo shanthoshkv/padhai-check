@@ -4,10 +4,37 @@ const BUILTIN: [string, string][] = [
   ["ಳ", "ಲ"],
   ["ಶ", "ಸ"],
   ["श", "स"],
-  ["ज़", "ज"],
-  ["ज़", "ज"],
-  ["\u091c\u093c", "\u091c"],
 ];
+
+// ZWJ/ZWNJ, visarga (Devanagari/Kannada), nukta (NFKC already splits क़ ज़ फ़ into base+nukta): ASR noise, not a different word.
+const NOISE = /[\u200c\u200d\u0903\u0c83\u093c]/g;
+// Kannada final -u / halant and Hindi final halant: ASR drops or adds them. Keep >=2 chars before so letters like ಕು stay distinct.
+const FINAL = /(?<=\S{2})[\u0cc1\u094d\u0ccd]$/u;
+// ponytail: English number words 0-20 only; compounds ("twenty one") stay words.
+const NUMBERS = Object.fromEntries(
+  "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"
+    .split(" ")
+    .map((word, n) => [word, String(n)]),
+);
+
+let FOLDED_BUILTIN: [string, string][] | undefined;
+const EXTRA_CACHE = new WeakMap<VariantPair[], [string, string][]>();
+
+function pairsOf(extra: VariantPair[]): [string, string][] {
+  FOLDED_BUILTIN ??= BUILTIN.map(([a, b]) => [a.normalize("NFKC").toLowerCase(), b.normalize("NFKC").toLowerCase()]);
+  if (!extra.length) return FOLDED_BUILTIN;
+  let cached = EXTRA_CACHE.get(extra);
+  if (!cached) {
+    cached = [
+      ...FOLDED_BUILTIN,
+      ...extra
+        .filter((pair) => pair.from && pair.to)
+        .map((pair) => [pair.from.normalize("NFKC").toLowerCase(), pair.to.normalize("NFKC").toLowerCase()] as [string, string]),
+    ];
+    EXTRA_CACHE.set(extra, cached);
+  }
+  return cached;
+}
 
 const LOANS: string[][] = [
   ["school", "स्कूल", "ಸ್ಕೂಲ್"],
@@ -18,20 +45,13 @@ const LOANS: string[][] = [
 ];
 
 export function fold(input: string, extra: VariantPair[] = []): string {
-  let text = input.normalize("NFKC").toLowerCase();
-  const pairs: [string, string][] = [
-    ...BUILTIN,
-    ...extra
-      .filter((pair) => pair.from && pair.to)
-      .map((pair) => [pair.from, pair.to] as [string, string]),
-  ];
-  for (const [from, to] of pairs) {
-    const source = from.normalize("NFKC").toLowerCase();
-    const target = to.normalize("NFKC").toLowerCase();
+  let text = input.normalize("NFKC").toLowerCase().replace(NOISE, "").replace(/\u0901/g, "\u0902");
+  text = NUMBERS[text] ?? text;
+  for (const [source, target] of pairsOf(extra)) {
     if (!source || source === target) continue;
     text = text.split(source).join(target);
   }
-  return text;
+  return text.replace(FINAL, "");
 }
 
 export function codePoints(input: string): string[] {
