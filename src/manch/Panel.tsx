@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { deleteClip } from "../speech/audioStore";
-import { speak } from "../speech/tts";
+import { speak, stopSpeaking } from "../speech/tts";
 import type { ManchAnswer, ManchSession } from "../types";
 import { questionLimit, roomById, ROOMS } from "./content";
 import { Back, CoachCard, Consent, MicTake, type TakeResult } from "./bits";
-import { coach, interruptAt, missedKeys, nextQuestion, roomForGoal, strictLimit, type Asked, type BankQ } from "./score";
+import { coach, interruptAt, melodyWord, missedKeys, nextQuestion, roomForGoal, strictLimit, twoMinute, type Asked, type BankQ } from "./score";
+import { copyClip, type CopyResult } from "./folder";
 import { mid, useManch } from "./state";
 import { mt } from "./strings";
 import { go } from "../router";
@@ -19,6 +20,8 @@ export function Panel({ id }: { id?: string }) {
   const [answers, setAnswers] = useState<ManchAnswer[]>([]);
   const [phase, setPhase] = useState<"intro" | "speak" | "answer" | "debrief">("intro");
   const [pending, setPending] = useState<TakeResult | null>(null);
+  const [lastKept, setLastKept] = useState("");
+  const [copies, setCopies] = useState<string[]>([]);
   const [cut, setCut] = useState(0);
   const question = nextQuestion(room.questions, history, speakLang);
   const limit = strictLimit(questionLimit(answers.length), pressure);
@@ -26,7 +29,7 @@ export function Panel({ id }: { id?: string }) {
   useEffect(() => {
     if (phase !== "speak" || !question) return;
     let dead = false;
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
     const line = speakLang === "hi" ? question.hi : question.en;
     void speak(line, speakLang).then(() => {
       if (!dead) {
@@ -36,7 +39,7 @@ export function Panel({ id }: { id?: string }) {
     });
     return () => {
       dead = true;
-      window.speechSynthesis?.cancel();
+      stopSpeaking();
     };
   }, [phase, question?.id, speakLang]);
 
@@ -64,7 +67,15 @@ export function Panel({ id }: { id?: string }) {
       keyCount: current.keys.length,
       clipId,
       restartSec: payload.restartSec,
+      melody: payload.measures.melody,
+      loudness: payload.measures.loudness,
+      silences: payload.measures.deliberate,
     };
+    if (keep && clipId) {
+      const kept = clipId;
+      setLastKept(kept);
+      setCopies((list) => (list.includes(kept) ? list : [...list, kept]));
+    }
     const nextHistory = [...history, { qid: current.id, heard }];
     const nextAnswers = [...answers, answer];
     setHistory(nextHistory);
@@ -145,7 +156,13 @@ export function Panel({ id }: { id?: string }) {
             />
           ) : null}
           {pending && question ? (
-            <Consent ui={ui} onSave={() => commit(pending, true, question)} onScores={() => commit(pending, false, question)} />
+            <>
+              <Replay id={pending.clipId} label={tr("Play what I just said")} empty={tr("No clip saved.")} />
+              <Consent ui={ui} onSave={() => commit(pending, true, question)} onScores={() => commit(pending, false, question)} />
+            </>
+          ) : null}
+          {lastKept && !pending ? (
+            <Replay id={lastKept} label={tr("Play what I just said")} empty={tr("No clip saved.")} />
           ) : null}
         </>
       ) : null}
@@ -160,11 +177,16 @@ export function Panel({ id }: { id?: string }) {
               <p className="m-row"><span>{tr("Fillers")}</span><span>{answer.fillers}</span></p>
               <p className="m-row"><span>{tr("Structure")}</span><span>{answer.keysHit}/{answer.keyCount}</span></p>
               {answer.restartSec != null ? <p className="m-row"><span>{tr("Recovery")}</span><span>{answer.restartSec.toFixed(1)}s</span></p> : null}
-              <Replay id={answer.clipId} label={tr("Replay")} empty={tr("No clip saved.")} />
+              {answer.melody != null ? <p className="m-row"><span>{tr("Melody")}</span><span>{answer.melody} {tr("semitones")} · {tr(melodyWord(answer.melody))}</span></p> : null}
+              {answer.loudness != null ? <p className="m-row"><span>{tr("Loudness")}</span><span>{answer.loudness} {tr("dB")}</span></p> : null}
+              {answer.silences != null ? <p className="m-row"><span>{tr("Useful silence")}</span><span>{answer.silences}</span></p> : null}
+              <p className="m-row"><span>{tr("Two-minute rule")}</span><span>{tr(twoMinute(answer.talkSec))}</span></p>
+              <Replay id={answer.clipId} label={tr("Play what I just said")} empty={tr("No clip saved.")} />
             </div>
           ))}
         </div>
       ) : null}
+      {copies.map((clip) => <KeptFile key={clip} id={clip} ui={ui} />)}
     </div>
   );
 }
@@ -190,6 +212,8 @@ function overall(answers: ManchAnswer[]) {
     pauseHit: 1,
     topWord: "basically",
     tokens: Math.max(1, answers.reduce((sum, item) => sum + item.fillers, 0) * 2),
+    melody: null,
+    loudness: null,
   };
   if (measures.tokens < 8) measures.tokens = 8;
   return coach(measures, "panel");
@@ -197,29 +221,78 @@ function overall(answers: ManchAnswer[]) {
 
 export function Replay({ id, label, empty }: { id?: string; label: string; empty: string }) {
   const [note, setNote] = useState("");
+  const [url, setUrl] = useState("");
+  useEffect(() => () => {
+    if (url) URL.revokeObjectURL(url);
+  }, [url]);
   return (
-    <button
-      type="button"
-      className="m-ghost"
-      onClick={() => {
-        if (!id) {
-          setNote(empty);
-          return;
-        }
-        void import("../speech/audioStore").then(async ({ loadClip }) => {
-          const blob = await loadClip(id);
-          if (!blob) {
+    <div className="m-grid">
+      <button
+        type="button"
+        className="m-ghost"
+        data-testid="manch-play"
+        onClick={() => {
+          if (!id) {
             setNote(empty);
             return;
           }
-          const url = URL.createObjectURL(blob);
-          const audio = new Audio(url);
-          audio.onended = () => URL.revokeObjectURL(url);
-          void audio.play();
-        });
-      }}
-    >
-      {note || label}
-    </button>
+          void import("../speech/audioStore").then(async ({ loadClip }) => {
+            const blob = await loadClip(id);
+            if (!blob) {
+              setNote(empty);
+              return;
+            }
+            setNote("");
+            setUrl((prev) => {
+              if (prev) URL.revokeObjectURL(prev);
+              return URL.createObjectURL(blob);
+            });
+          });
+        }}
+      >
+        {note || label}
+      </button>
+      {url ? <audio data-testid="manch-playback" src={url} controls /> : null}
+    </div>
   );
+}
+
+export function KeptFile({ id, ui }: { id: string; ui: string }) {
+  const [note, setNote] = useState("");
+  const [ask, setAsk] = useState(false);
+  useEffect(() => {
+    let dead = false;
+    function apply(result: CopyResult) {
+      if (result === "copied") setNote(mt(ui, "Copied to the folder."));
+      else if (result === "failed") setNote(mt(ui, "Could not write to the folder."));
+      else if (result === "needs-gesture") setAsk(true);
+    }
+    void copyClip(id).then((result) => {
+      if (!dead) apply(result);
+    }).catch(() => {
+      if (!dead) setNote(mt(ui, "Could not write to the folder."));
+    });
+    return () => {
+      dead = true;
+    };
+  }, [id, ui]);
+  if (ask) {
+    return (
+      <button
+        type="button"
+        className="m-ghost"
+        data-testid="manch-copy"
+        onClick={() => {
+          void copyClip(id, true).then((result) => {
+            setAsk(false);
+            if (result === "copied") setNote(mt(ui, "Copied to the folder."));
+            else if (result === "failed" || result === "needs-gesture") setNote(mt(ui, "Could not write to the folder."));
+          }).catch(() => setNote(mt(ui, "Could not write to the folder.")));
+        }}
+      >
+        {mt(ui, "Allow the folder, then copy")}
+      </button>
+    );
+  }
+  return note ? <p data-testid="manch-copy-note">{note}</p> : null;
 }

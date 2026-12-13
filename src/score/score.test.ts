@@ -308,7 +308,7 @@ describe("teacher voice, heatmap, ASER", () => {
     expect(hai?.kind === "absent" && hai.student.id).toBe("meera");
     expect(parseTeacherCommand("hello", STUDENTS)).toBeNull();
     const heard = correctNames("mark Rabi absent", STUDENTS);
-    expect(heard).toContain("ರವಿ");
+    expect(heard).toContain("Ravi");
     expect(parseTeacherCommand(heard, STUDENTS)?.kind).toBe("absent");
   });
   it("parses filter, practice, read-next and open commands", () => {

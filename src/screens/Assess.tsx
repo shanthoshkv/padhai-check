@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { expressionLine, instruct, nudge, parentStats, praise, unclearSpeech } from "../copy";
+import { consentLine } from "../score/national";
 import { go, queryOf } from "../router";
 import { tokenizePassage } from "../score/align";
 import { CommandBar } from "../commandbar";
@@ -437,6 +438,33 @@ export function Assess() {
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bulk, step, attempt]);
+
+  if (db.meta?.locked) {
+    return (
+      <main className="p-4 pl-14" data-testid="class-locked">
+        <p className="text-[22px] font-semibold">This class is locked on the shared phone.</p>
+        <p className="mt-2 text-[18px]">Ask the head teacher for today's guest PIN, then open the admin desk.</p>
+        <button type="button" className="tap mt-4 rounded-[10px] bg-indigo px-4 text-[18px] font-semibold text-chalk" onClick={() => go("#/adopt")}>Admin desk</button>
+      </main>
+    );
+  }
+  if (!db.demoMode && !db.meta?.consentAt) {
+    const medium = db.meta?.medium ?? db.meta?.readLang ?? "en";
+    return (
+      <main className="p-4 pl-14" data-testid="consent-gate">
+        <p className="text-[22px] font-semibold">Before the microphone</p>
+        <p className="mt-2 text-[18px]">{consentLine("en")}</p>
+        {medium !== "en" ? <p className="mt-2 text-[18px]">{consentLine(medium)}</p> : null}
+        <button
+          type="button"
+          className="tap mt-4 rounded-[10px] bg-indigo px-4 text-[18px] font-semibold text-chalk"
+          onClick={() => update((current) => ({ ...current, meta: { school: "", className: "", grade: 3, teacher: "", ...current.meta, consentAt: new Date().toISOString() } }))}
+        >
+          I agree. Keep audio on this phone.
+        </button>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen">

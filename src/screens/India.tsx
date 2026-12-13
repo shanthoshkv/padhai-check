@@ -8,7 +8,7 @@ import { useT } from "../i18n";
 import { Top } from "../ui";
 import { useStore } from "../store";
 import { MetricSwitch, TimeLapse, reducedMotion } from "../map/Controls";
-import { CompareCard, NeedsList, distOf, loadAdopted, saveAdopted } from "../map/Panels";
+import { CompareBoard, NeedsList, cmpKey, distOf, loadAdopted, saveAdopted, type CmpItem } from "../map/Panels";
 import { CENTROIDS, Ring, useSimulated } from "../map/Pulse";
 
 // 4 shades, low to high; bin edges and legend text come from METRICS in gov.ts.
@@ -27,8 +27,6 @@ const binLabels = (m: Metric) => {
 const ASER_BG = ["bg-redpen", "bg-marigold", "bg-slate/60", "bg-indigo", "bg-leaf"];
 
 const SNAME = new Map(SHAPES.map((s) => [s.code, s.name]));
-// Too small to fit a label at this scale.
-const NO_LABEL = new Set(["DL", "GA", "SK", "TR", "ML", "MZ", "NL", "MN", "HR", "HP", "UK", "KL", "CH", "PY", "LD", "AN", "DD"]);
 // Demo block: Yelahanka, Bengaluru North, Karnataka (approx. 13.10 N, 77.59 E).
 const PIN = project(77.59, 13.1);
 
@@ -42,7 +40,7 @@ const clampBox = (b: Box): Box => {
   return { x: cx - w / 2, y: cy - h / 2, w, h };
 };
 const BB = new Map<string, Box>();
-/** Bounding box from an absolute M/L/Z path (cached by string). */
+/** Bounding box from an absolute M/L/C/Z path (cached by string). Bezier controls are included. */
 function bboxOf(d: string): Box {
   let b = BB.get(d);
   if (!b) {
@@ -54,6 +52,56 @@ function bboxOf(d: string): Box {
     }
     b = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     BB.set(d, b);
+  }
+  return b;
+}
+const MAIN = new Map<string, Box>();
+const FOCUS = new Map<string, Box>();
+interface Ring { box: Box; a: number; cx: number; cy: number }
+function ringsOf(d: string): Ring[] {
+  const rings: Ring[] = [];
+  for (const part of d.split("Z")) {
+    const n = (part.match(/-?\d*\.?\d+/g) ?? []).map(Number);
+    if (n.length < 4) continue;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, a = 0;
+    for (let i = 0; i + 1 < n.length; i += 2) {
+      x0 = Math.min(x0, n[i]); x1 = Math.max(x1, n[i]);
+      y0 = Math.min(y0, n[i + 1]); y1 = Math.max(y1, n[i + 1]);
+      if (i + 3 < n.length) a += n[i] * n[i + 3] - n[i + 2] * n[i + 1];
+    }
+    rings.push({ box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, a: Math.abs(a), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 });
+  }
+  return rings;
+}
+/** Box of the largest ring. Used to size a label against the landmass it sits on. */
+function mainBox(d: string): Box {
+  let b = MAIN.get(d);
+  if (!b) {
+    const rings = ringsOf(d);
+    b = rings.length ? rings.reduce((best, r) => (r.a > best.a ? r : best)).box : bboxOf(d);
+    MAIN.set(d, b);
+  }
+  return b;
+}
+/** Zoom frame: the main landmass plus nearby or large parts. A far speck does not pull the camera out. */
+function focusBox(d: string): Box {
+  let b = FOCUS.get(d);
+  if (!b) {
+    const rings = ringsOf(d);
+    if (!rings.length) b = bboxOf(d);
+    else {
+      const main = rings.reduce((best, r) => (r.a > best.a ? r : best));
+      const near = Math.max(main.box.w, main.box.h) * 1.6;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const r of rings) {
+        const far = Math.hypot(r.cx - main.cx, r.cy - main.cy) > near;
+        if (far && r.a < main.a * 0.15) continue;
+        x0 = Math.min(x0, r.box.x); y0 = Math.min(y0, r.box.y);
+        x1 = Math.max(x1, r.box.x + r.box.w); y1 = Math.max(y1, r.box.y + r.box.h);
+      }
+      b = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+    FOCUS.set(d, b);
   }
   return b;
 }
@@ -124,7 +172,10 @@ export function India() {
   const [metric, setMetric] = useState<Metric>("nipun");
   const [month, setMonth] = useState(LATEST);
   const [playing, setPlaying] = useState(false);
-  const [cmp, setCmp] = useState<{ id: string; state: string } | null>(null);
+  const [picks, setPicks] = useState<CmpItem[]>([]);
+  const [cq, setCq] = useState("");
+  const [cOpen, setCOpen] = useState(false);
+  const [cActive, setCActive] = useState(-1);
   const [tab, setTab] = useState<"detail" | "needs">("detail");
   const [adopted, setAdopted] = useState<string[]>(loadAdopted);
   const [pulseOn, setPulseOn] = useState(true);
@@ -213,7 +264,7 @@ export function India() {
     }
     setStateCode(code);
     const shape = SHAPES.find((s) => s.code === code);
-    if (shape) animateTo(fit(bboxOf(shape.d)));
+    if (shape) animateTo(fit(focusBox(shape.d)));
     const list = await loadDistricts(code);
     if (my !== token.current) return;
     setDists(list);
@@ -229,6 +280,15 @@ export function India() {
   });
 
   const results = useMemo(() => search(q), [q]);
+  const cResults = useMemo(() => search(cq), [cq]);
+  const addPick = (o: Opt) => {
+    const item: CmpItem = o.district ? { kind: "district", id: o.district, state: o.state } : { kind: "state", code: o.state };
+    setPicks((list) => (list.some((x) => cmpKey(x) === cmpKey(item)) || list.length >= 8 ? list : [...list, item]));
+    setCq("");
+    setCOpen(false);
+    setCActive(-1);
+  };
+  const picked = (o: Opt) => picks.some((x) => cmpKey(x) === cmpKey(o.district ? { kind: "district", id: o.district, state: o.state } : { kind: "state", code: o.state }));
   const stats = useMemo(() => new Map((dists ?? []).map((d) => [d.id, districtStats(d.id, stateCode!, month)])), [dists, stateCode, month]);
   const sStats = useMemo(() => new Map(SHAPES.map((s) => [s.code, stateStats(s.code, month)])), [month]);
   const curState = SHAPES.find((s) => s.code === stateCode);
@@ -241,13 +301,20 @@ export function India() {
   const kmPerUnit = 111 / 35.5;
   const kmBar = NICE_KM.find((km) => km / kmPerUnit / k <= 200) ?? 1;
   const barLen = kmBar / kmPerUnit / k;
-  const showLabel = (b: Box, text: string, fs: number) => b.w > text.length * fs * 0.62 * k && b.h > fs * k;
+  const STATE_N = 36, DISTRICT_N = 26;
+  /** Largest label that fits the shape, never below a readable floor, so every state and district is named. */
+  const fitted = (b: Box, text: string, max: number, min: number) => {
+    const fit = Math.min(max, b.w / (Math.max(text.length, 1) * 0.52 * k), b.h / (0.8 * k));
+    return Math.max(min, Number.isFinite(fit) ? fit : min);
+  };
 
   return (
     <main data-testid="india">
       <Top title={t("India view")} onBack={() => go("#/")} />
       <div className="grid gap-3 py-4 pl-14 pr-4">
         <p className="text-[16px]">{t(METRICS.find((x) => x.id === metric)!.label)} — {t("by state (illustrative, not real data)")}</p>
+        <p className="text-[16px]">Submitted weeks are on the admin desk. This shading is a sample, so a demo school never becomes a national number.</p>
+        <button type="button" className="tap self-start text-[16px] font-semibold text-indigo underline" onClick={() => go("#/adopt")}>Open admin desk</button>
         <MetricSwitch t={t} metric={metric} onChange={setMetric} />
         <TimeLapse t={t} month={month} setMonth={setMonth} playing={playing} setPlaying={setPlaying} />
 
@@ -315,6 +382,80 @@ export function India() {
           </select>
         </div>
 
+        <div className="relative">
+          <input
+            type="text"
+            role="combobox"
+            aria-label={t("Compare states or districts")}
+            aria-expanded={cOpen && cResults.length > 0}
+            aria-controls="india-compare-results"
+            aria-autocomplete="list"
+            aria-activedescendant={cActive >= 0 ? `india-copt-${cActive}` : undefined}
+            placeholder={t("Compare states or districts")}
+            value={cq}
+            className="w-full rounded-[10px] border border-rule bg-paper px-3 py-2 text-[16px] focus:outline-2 focus:outline-indigo"
+            onChange={(e) => { setCq(e.target.value); setCOpen(true); setCActive(-1); }}
+            onFocus={() => setCOpen(true)}
+            onBlur={() => setCOpen(false)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setCOpen(true);
+                const n = cResults.length;
+                if (n) setCActive((a) => (e.key === "ArrowDown" ? (a + 1) % n : (a - 1 + n) % n));
+              } else if (e.key === "Enter") {
+                const o = cResults[cActive >= 0 ? cActive : 0];
+                if (o) { e.preventDefault(); addPick(o); }
+              } else if (e.key === "Escape") {
+                if (cOpen) e.stopPropagation();
+                setCOpen(false);
+                setCActive(-1);
+              }
+            }}
+          />
+          {cOpen && cResults.length > 0 ? (
+            <ul id="india-compare-results" role="listbox" aria-label={t("Search results")} className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-[10px] border border-rule bg-paper shadow-lg">
+              {cResults.map((o, i) => (
+                <li
+                  key={o.key}
+                  id={`india-copt-${i}`}
+                  role="option"
+                  aria-selected={i === cActive}
+                  className={`cursor-pointer px-3 py-2 text-[16px] ${i === cActive ? "bg-indigo text-chalk" : ""} ${picked(o) ? "opacity-50" : ""}`}
+                  onMouseDown={(e) => { e.preventDefault(); addPick(o); }}
+                  onMouseEnter={() => setCActive(i)}
+                >
+                  {o.label}
+                  {o.district ? null : <span className="ml-2 text-[13px] opacity-70">{t("state")}</span>}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {picks.length ? (
+            <ul className="mt-2 flex flex-wrap gap-2" aria-label={t("Compare")}>
+              {picks.map((item) => {
+                const label = item.kind === "state"
+                  ? (SNAME.get(item.code) ?? item.code)
+                  : `${distOf(item.id)?.name ?? item.id}, ${SNAME.get(item.state) ?? item.state}`;
+                return (
+                  <li key={cmpKey(item)}>
+                    <button
+                      type="button"
+                      className="rounded-full border border-ink bg-chalk px-3 py-1 text-[14px] focus-visible:outline-2 focus-visible:outline-indigo"
+                      aria-label={`${t("Remove")} ${label}`}
+                      onClick={() => setPicks((list) => list.filter((x) => cmpKey(x) !== cmpKey(item)))}
+                    >
+                      {label} ×
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          {picks.length === 1 ? <p className="mt-1 text-[14px]">{t("Add another state or district")}</p> : null}
+          {picks.length >= 2 ? <div className="mt-2"><CompareBoard t={t} items={picks} metric={metric} month={month} onClear={() => setPicks([])} /></div> : null}
+        </div>
+
         <nav aria-label={t("Breadcrumb")} className="flex flex-wrap items-center gap-1 text-[16px]">
           <button type="button" className="text-indigo underline" onClick={() => void focus(null)} disabled={!stateCode}>{t("India")}</button>
           {curState ? (
@@ -356,7 +497,7 @@ export function India() {
               </defs>
               <rect x={-2000} y={-2000} width={5000} height={5000} fill="url(#india-wave)" pointerEvents="none" />
 
-              <g filter="url(#india-shadow)">
+              <g filter="url(#india-shadow)" shapeRendering="geometricPrecision">
                 {SHAPES.map((s) => {
                   if (dists && s.code === stateCode) return null;
                   const st = sStats.get(s.code);
@@ -380,7 +521,7 @@ export function India() {
               </g>
 
               {dists ? (
-                <g>
+                <g shapeRendering="geometricPrecision">
                   {/* selected district drawn last so its outline sits on top; others fade so it stands out */}
                   {[...dists].sort((a, b) => Number(a.id === distId) - Number(b.id === distId)).map((d) => {
                     const st = stats.get(d.id)!;
@@ -390,7 +531,7 @@ export function India() {
                         key={d.id}
                         d={d.d}
                         fillRule="evenodd"
-                        {...clickable(() => { setDistId(d.id); animateTo(fitDistrict(bboxOf(d.d))); })}
+                        {...clickable(() => { setDistId(d.id); animateTo(fitDistrict(focusBox(d.d))); })}
                         aria-label={`${d.name}, ${curState?.name}: ${get(st)} ${t(METRICS.find((x) => x.id === metric)!.label)}`}
                         aria-pressed={on}
                         vectorEffect="non-scaling-stroke"
@@ -404,14 +545,17 @@ export function India() {
                 </g>
               ) : null}
 
-              <g className="pointer-events-none" fontWeight="bold" textAnchor="middle" dominantBaseline="middle" stroke="#fff" strokeWidth={3 * k} strokeLinejoin="round" paintOrder="stroke">
+              <g className="pointer-events-none" fontWeight="bold" textAnchor="middle" dominantBaseline="middle" stroke="#fff" strokeWidth={2.5 * k} strokeLinejoin="round" paintOrder="stroke">
                 {!stateCode
-                  ? SHAPES.filter((s) => sStats.has(s.code) && !NO_LABEL.has(s.code)).map((s) => (
-                      <text key={s.code} x={s.cx} y={s.cy} fontSize={16 * k} className="fill-ink">{get(sStats.get(s.code)!)}{METRICS.find((x) => x.id === metric)!.unit === "%" ? "%" : ""}</text>
-                    ))
-                  : (dists ?? []).filter((d) => showLabel(bboxOf(d.d), d.name, 12)).map((d) => (
-                      <text key={d.id} x={d.cx} y={d.cy} fontSize={12 * k} className="fill-ink">{d.name}</text>
-                    ))}
+                  ? SHAPES.filter((s) => sStats.has(s.code)).map((s) => {
+                      const label = `${get(sStats.get(s.code)!)}${METRICS.find((x) => x.id === metric)!.unit === "%" ? "%" : ""}`;
+                      const n = fitted(mainBox(s.d), label, STATE_N, 13);
+                      return <text key={s.code} x={s.cx} y={s.cy} fontSize={n * k} className="fill-ink">{label}</text>;
+                    })
+                  : (dists ?? []).map((d) => {
+                      const n = fitted(mainBox(d.d), d.name, DISTRICT_N, 12);
+                      return <text key={d.id} x={d.cx} y={d.cy} fontSize={n * k} className="fill-ink">{d.name}</text>;
+                    })}
               </g>
 
               <g className="pointer-events-none" aria-hidden="true">
@@ -419,7 +563,7 @@ export function India() {
                   <text key={d.id} x={d.cx} y={d.cy} fontSize={20 * k} textAnchor="middle" className="fill-marigold" stroke="#1A1F2E" strokeWidth={k} paintOrder="stroke">★</text>
                 )) : null}
                 {!stateCode ? SHAPES.filter((s) => aStar.has(s.code)).map((s) => (
-                  <text key={"a" + s.code} x={s.cx} y={s.cy - 18 * k} fontSize={20 * k} textAnchor="middle" className="fill-marigold" stroke="#1A1F2E" strokeWidth={k} paintOrder="stroke">★</text>
+                  <text key={"a" + s.code} x={s.cx} y={s.cy - 28 * k} fontSize={22 * k} textAnchor="middle" className="fill-marigold" stroke="#1A1F2E" strokeWidth={k} paintOrder="stroke">★</text>
                 )) : null}
                 {pulseOn && !reduced() && realToday ? <Ring x={PIN[0]} y={PIN[1]} k={k} /> : null}
                 {sim.pings.map((p) => <Ring key={p.k} x={p.x} y={p.y} k={k} once />)}
@@ -497,10 +641,6 @@ export function India() {
               <NeedsList t={t} metric={metric} month={month} state={stateCode} adopted={adopted} onAdopt={adopt} onZoom={(st, id) => { setTab("detail"); void focus(st, id); }} />
             ) : null}
 
-            {tab === "detail" && cmp && curDist && stateCode && cmp.id !== curDist.id ? (
-              <CompareCard t={t} a={cmp} b={{ id: curDist.id, state: stateCode }} metric={metric} month={month} onClear={() => setCmp(null)} />
-            ) : null}
-
             {tab !== "detail" ? null : curDist && curStats ? (
               <section data-testid="india-district" aria-live="polite" className="rounded-lg border border-rule bg-paper p-3">
                 <h2 className="text-[22px] font-bold text-indigo">{curDist.name}</h2>
@@ -525,10 +665,9 @@ export function India() {
                   ))}
                 </ul>
                 <div className="mt-2 flex flex-wrap gap-3 text-[16px]">
-                  <button type="button" className="text-indigo underline" onClick={() => setCmp({ id: curDist.id, state: stateCode! })}>
-                    {cmp?.id === curDist.id ? t("Pinned for compare") : t("Compare")}
+                  <button type="button" className="text-indigo underline" onClick={() => addPick({ key: "d" + curDist.id, label: curDist.name, hay: "", state: stateCode!, district: curDist.id })}>
+                    {picks.some((x) => x.kind === "district" && x.id === curDist.id && x.state === stateCode) ? t("Pinned for compare") : t("Compare")}
                   </button>
-                  {cmp ? <button type="button" className="underline" onClick={() => setCmp(null)}>{t("Clear")}</button> : null}
                 </div>
                 {curDist.name === "Bengaluru Urban" ? (
                   <button type="button" className="mt-2 text-[18px] text-indigo underline" onClick={() => go("#/district")}>

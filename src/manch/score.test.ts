@@ -10,12 +10,15 @@ import {
   ladderIndex,
   nextQuestion,
   pauseMarks,
+  melodyWord,
   scoreTurn,
   splitScript,
+  twoMinute,
   wordsFromTyping,
   type ManchFrame,
   type TimedWord,
 } from "./score";
+import { SKILLS } from "./skillList";
 import { mt } from "./strings";
 
 function span(count: number, seconds: number, word: (index: number) => string = (index) => `idea${index}`): TimedWord[] {
@@ -149,5 +152,53 @@ describe("manch talk timing", () => {
   it("routes the manch hash", () => {
     expect(parseHash("#/manch")).toEqual({ name: "manch", rest: "" });
     expect(parseHash("#/manch/drill/elevator")).toEqual({ name: "manch", rest: "drill/elevator" });
+  });
+});
+
+describe("manch melody and skills", () => {
+  it("reads a pitch span when the microphone heard a voice", () => {
+    const frames: ManchFrame[] = [100, 140, 180, 120, 160, 200].map((f0, index) => ({
+      t: index * 0.2,
+      rms: 0.2,
+      f0,
+    }));
+    const heard = scoreTurn({ words: span(6, 8), frames, lang: "en", limitSec: 30, drill: "elevator" });
+    expect(heard.melody).toBeGreaterThan(2);
+    expect(heard.loudness).not.toBeNull();
+    const typed = scoreTurn({ words: span(6, 8), lang: "en", limitSec: 30, drill: "elevator" });
+    expect(typed.melody).toBeNull();
+    expect(typed.loudness).toBeNull();
+  });
+
+  it("names a flat voice, a varied voice, and the two-minute line", () => {
+    expect(melodyWord(null)).toBe("Needs a microphone");
+    expect(melodyWord(1)).toBe("Flat");
+    expect(melodyWord(3)).toBe("Some lift");
+    expect(melodyWord(8)).toBe("Varied");
+    expect(twoMinute(119)).toBe("Within two minutes");
+    expect(twoMinute(121)).toBe("Past two minutes");
+  });
+
+  it("translates every skill and gives each one many lines", () => {
+    let lines = 0;
+    for (const skill of SKILLS) {
+      expect(mt("hi", skill.title)).not.toBe(skill.title);
+      expect(mt("kn", skill.title)).not.toBe(skill.title);
+      expect(mt("hi", skill.body)).not.toBe(skill.body);
+      expect(mt("kn", skill.body)).not.toBe(skill.body);
+      expect(mt("hi", skill.how)).not.toBe(skill.how);
+      expect(mt("kn", skill.how)).not.toBe(skill.how);
+      expect(skill.examples.length).toBeGreaterThanOrEqual(8);
+      lines += skill.examples.length;
+      for (const example of skill.examples) {
+        expect(example.en.trim().length).toBeGreaterThan(0);
+        expect(example.hi).not.toBe(example.en);
+        expect(example.kn).not.toBe(example.en);
+        expect(example.hi).not.toBe(example.kn);
+        expect(example.tag.hi).not.toBe(example.tag.en);
+        expect(example.tag.kn).not.toBe(example.tag.en);
+      }
+    }
+    expect(lines).toBeGreaterThanOrEqual(100);
   });
 });

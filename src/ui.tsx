@@ -281,25 +281,36 @@ export function SpeakerButton({ onClick, label = "Hear it" }: { onClick: () => v
   );
 }
 
-/** UI language picker. Saves to db.uiLang. */
+/** One language button. The list opens under it. Saves to db.uiLang. */
 export function LangSwitch() {
   const { update } = useStore();
   const { t, lang } = useT();
+  const current = UI_LANGS.find((item) => item.id === lang) ?? UI_LANGS[0];
   return (
-    <div className="flex items-center gap-2" role="group" aria-label={t("Language")} data-testid="lang-switch">
-      {UI_LANGS.map((l) => (
-        <button
-          key={l.id}
-          type="button"
-          lang={l.id}
-          aria-pressed={lang === l.id}
-          className={`tap rounded-[10px] border-[1.5px] px-3 text-[16px] font-semibold ${lang === l.id ? "border-indigo bg-indigo text-chalk" : "border-indigo/40 text-indigo"}`}
-          onClick={() => update((d) => ({ ...d, uiLang: l.id }))}
-        >
-          {l.label}
-        </button>
-      ))}
-    </div>
+    <details className="relative z-20 shrink-0" dir="ltr" data-testid="lang-switch">
+      <summary className="tap cursor-pointer list-none rounded-[10px] border-[1.5px] border-indigo px-3 text-[16px] font-semibold text-indigo [&::-webkit-details-marker]:hidden" aria-label={t("Language")}>
+        {current.label}
+      </summary>
+      <div className="absolute right-0 z-50 mt-1 grid max-h-64 w-44 max-w-[calc(100vw-1.5rem)] gap-1 overflow-y-auto rounded-[10px] border-[1.5px] border-indigo bg-paper p-2" role="listbox" aria-label={t("Language")}>
+        {UI_LANGS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            lang={item.id}
+            dir="auto"
+            role="option"
+            aria-selected={lang === item.id}
+            className={`tap rounded-[10px] px-2 text-start text-[16px] font-semibold ${lang === item.id ? "bg-indigo text-chalk" : "text-indigo"}`}
+            onClick={(event) => {
+              update((d) => ({ ...d, uiLang: item.id }));
+              event.currentTarget.closest("details")?.removeAttribute("open");
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </details>
   );
 }
 

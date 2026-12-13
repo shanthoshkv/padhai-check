@@ -20,6 +20,9 @@ export const PRESSURE_LIMIT = 0.85; // provisional: calibrate with real speakers
 export const TRAIL_RATIO = 0.55; // provisional: calibrate with real speakers
 export const UPSPEAK_HEAVY = 0.5; // provisional: calibrate with real speakers
 export const FILLER_SHARE = 0.5; // provisional: calibrate with real speakers
+export const TWO_MIN_SEC = 120; // provisional: calibrate with real speakers
+export const MELODY_FLAT = 2; // provisional: calibrate with real speakers
+export const MELODY_VARIED = 6; // provisional: calibrate with real speakers
 
 export const HEDGES: Record<"en" | "hi", string[]> = {
   en: ["i think", "kind of", "sort of", "basically", "like", "actually"],
@@ -109,6 +112,10 @@ export interface ManchMeasures {
   pauseHit: number;
   topWord: string;
   tokens: number;
+  /** Semitone span of the voice. Null when no pitch was captured. */
+  melody: number | null;
+  /** Loudness above the noise floor, in dB. Null when no pitch was captured. */
+  loudness: number | null;
 }
 
 export interface Coach {
@@ -187,6 +194,7 @@ export function scoreTurn(input: {
   const timeOk = limit > 0 && Math.abs(base.talkSec - limit) / limit <= TIME_BAND;
   const marks = input.marks ?? 0;
   const topWord = hedges.top || fillers.list[0] || (input.lang === "hi" ? "मतलब" : "basically");
+  const heardPitch = (input.frames ?? []).some((frame) => frame.f0 && frame.rms > 0);
   return {
     tokens: words.length,
     talkSec: base.talkSec,
@@ -206,7 +214,22 @@ export function scoreTurn(input: {
     paceOk: base.wpm >= PACE_LO && base.wpm <= PACE_HI,
     pauseHit: marks <= 0 ? 1 : Math.min(1, deliberate / marks),
     topWord,
+    melody: heardPitch ? Math.round(base.pitchRange * 10) / 10 : null,
+    loudness: heardPitch ? Math.round(base.volume) : null,
   };
+}
+
+/** Flat, some lift, or a varied melody. Null pitch stays unnamed. */
+export function melodyWord(semitones: number | null): "Needs a microphone" | "Flat" | "Some lift" | "Varied" {
+  if (semitones == null) return "Needs a microphone";
+  if (semitones < MELODY_FLAT) return "Flat";
+  if (semitones < MELODY_VARIED) return "Some lift";
+  return "Varied";
+}
+
+/** An answer or a short pitch should land inside about two minutes. */
+export function twoMinute(talkSec: number): "Within two minutes" | "Past two minutes" {
+  return talkSec <= TWO_MIN_SEC ? "Within two minutes" : "Past two minutes";
 }
 
 function upspeakShare(words: TimedWord[], frames: ManchFrame[]): number {

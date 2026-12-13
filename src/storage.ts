@@ -42,6 +42,12 @@ export function holdSeed(db: DB) {
   held = db;
 }
 
+function englishName(student: Student): Student {
+  const pretty = (student.aliases ?? []).find((alias) => /^[A-Za-z][A-Za-z .'-]*$/.test(alias) && alias !== alias.toLowerCase());
+  if (!pretty || pretty === student.name) return student;
+  return { ...student, name: pretty };
+}
+
 export function loadDB(): DB {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -50,6 +56,7 @@ export function loadDB(): DB {
       if (parsed?.version === 1 && Array.isArray(parsed.students) && parsed.students.length > 0) {
         return compactDB({
           ...parsed,
+          students: parsed.students.map(englishName),
           notes: parsed.notes ?? [],
           variants: parsed.variants ?? [],
           visits: parsed.visits ?? [],
@@ -181,13 +188,24 @@ function validMeta(m: unknown): ClassMeta | undefined {
   if (!x || typeof x.school !== "string" || typeof x.className !== "string" || typeof x.teacher !== "string") return undefined;
   const grade = Number(x.grade);
   const readLang = READ_LANGS.includes(x.readLang as (typeof READ_LANGS)[number]) ? x.readLang : undefined;
+  const medium = READ_LANGS.includes(x.medium as (typeof READ_LANGS)[number]) ? x.medium : undefined;
+  const homeLang = READ_LANGS.includes(x.homeLang as (typeof READ_LANGS)[number]) ? x.homeLang : undefined;
+  const grade2 = Number(x.grade2);
   return {
     school: x.school.slice(0, 80),
     className: x.className.slice(0, 20),
     teacher: x.teacher.slice(0, 80),
     grade: grade >= 1 && grade <= 10 ? grade : 3,
-    ...(typeof x.udise === "string" ? { udise: x.udise.slice(0, 11) } : {}),
+    ...(typeof x.udise === "string" ? { udise: x.udise.replace(/\D/g, "").slice(0, 11) } : {}),
     ...(readLang ? { readLang } : {}),
+    ...(typeof x.state === "string" && x.state ? { state: x.state.slice(0, 2).toUpperCase() } : {}),
+    ...(typeof x.year === "string" && x.year ? { year: x.year.slice(0, 9) } : {}),
+    ...(medium ? { medium } : {}),
+    ...(homeLang ? { homeLang } : {}),
+    ...(grade2 >= 1 && grade2 <= 10 ? { grade2 } : {}),
+    ...(typeof x.schoolCode === "string" && x.schoolCode ? { schoolCode: x.schoolCode.replace(/\D/g, "").slice(0, 6) } : {}),
+    ...(x.locked ? { locked: true } : {}),
+    ...(typeof x.consentAt === "string" && x.consentAt ? { consentAt: x.consentAt.slice(0, 40) } : {}),
   };
 }
 

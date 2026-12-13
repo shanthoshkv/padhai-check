@@ -3,7 +3,7 @@ import { go } from "../router";
 import { deleteClip } from "../speech/audioStore";
 import type { EarFrame } from "../speech/capture";
 import { startLive, type LiveSession } from "../speech/stt";
-import { speak } from "../speech/tts";
+import { speak, stopSpeaking } from "../speech/tts";
 import type { Word } from "../types";
 import { mt } from "./strings";
 import { scoreTurn, wordsFromTyping, type ManchFrame, type ManchMeasures, type TimedWord } from "./score";
@@ -110,7 +110,7 @@ export function MicTake({
   async function finish() {
     if (done.current) return;
     done.current = true;
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
     await stopPart();
     const merged = merge(parts.current);
     const measures = scoreTurn({ words: merged.words, frames: merged.frames, lang, limitSec: limit, drill, marks });
@@ -179,7 +179,7 @@ export function MicTake({
     return () => {
       const current = live.current;
       live.current = null;
-      window.speechSynthesis?.cancel();
+      stopSpeaking();
       if (!current || done.current) return;
       void current.stop().then((part) => {
         if (part.audioId) void deleteClip(part.audioId);

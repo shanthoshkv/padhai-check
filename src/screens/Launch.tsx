@@ -4,6 +4,7 @@ import { go } from "../router";
 import { indianEngineConfigured } from "../speech/stt";
 import { useStore } from "../store";
 import { useT } from "../i18n";
+import { academicYear, INDIA_STATES, schoolCodeOf } from "../score/national";
 import type { ClassMeta, Lang } from "../types";
 import { BigButton, IconBook, IconHare, IconHouse, IconMic, LangSwitch } from "../ui";
 
@@ -12,6 +13,7 @@ const CLASS_KEY = "padhai-class-set";
 const HUBS = {
   teacher: [
     ["#/class", "Class", "launch-teacher"],
+    ["#/live", "Live class", "launch-live"],
     ["#/test", "Check", ""],
     ["#/report", "Report", ""],
     ["#/curriculum", "Curriculum", ""],
@@ -51,9 +53,8 @@ export function Launch() {
   return (
     <main className="flex min-h-screen flex-col pl-14 pr-4 py-4">
       <header className="flex items-start justify-between gap-2">
-        <div>
-          <p className="text-[26px] font-bold leading-tight text-indigo" lang="kn">ಪಢಾಯಿ ಚೆಕ್</p>
-          <h1 className="text-[18px] font-semibold leading-tight">Padhai Check</h1>
+        <div className="min-w-0">
+          <h1 className="text-[26px] font-bold leading-tight text-indigo">Padhai Check</h1>
         </div>
         <LangSwitch />
       </header>
@@ -78,6 +79,43 @@ export function Launch() {
             </select>
           </label>
           <label className="text-[15px] font-semibold">
+            State
+            <select className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" data-testid="class-state" value={meta.state ?? "KA"} onChange={(event) => {
+              const state = INDIA_STATES.find((item) => item.code === event.target.value);
+              setMeta({ state: event.target.value, medium: state?.lang, readLang: state?.lang, year: meta.year || academicYear(new Date()) });
+            }}>
+              {INDIA_STATES.map((state) => <option key={state.code} value={state.code}>{state.name}</option>)}
+            </select>
+          </label>
+          <label className="text-[15px] font-semibold">
+            Academic year
+            <input className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" data-testid="class-year" value={meta.year || academicYear(new Date())} onChange={(event) => setMeta({ year: event.target.value.slice(0, 9) })} />
+          </label>
+          <label className="text-[15px] font-semibold">
+            UDISE code
+            <input className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" inputMode="numeric" data-testid="class-udise" value={meta.udise ?? ""} onChange={(event) => {
+              const udise = event.target.value.replace(/\D/g, "").slice(0, 11);
+              setMeta({ udise, schoolCode: udise.length === 11 ? schoolCodeOf(udise) : meta.schoolCode });
+            }} />
+          </label>
+          <label className="text-[15px] font-semibold">
+            School code
+            <input className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" inputMode="numeric" data-testid="class-code" value={meta.schoolCode ?? ""} onChange={(event) => setMeta({ schoolCode: event.target.value.replace(/\D/g, "").slice(0, 6) })} />
+          </label>
+          <label className="text-[15px] font-semibold">
+            Home language
+            <select className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={meta.homeLang ?? meta.readLang ?? "kn"} onChange={(event) => setMeta({ homeLang: event.target.value as Lang })}>
+              {READ_LANGS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select>
+          </label>
+          <label className="text-[15px] font-semibold">
+            Second grade, if this room has two
+            <select className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={meta.grade2 ?? 0} onChange={(event) => setMeta({ grade2: Number(event.target.value) })}>
+              <option value={0}>One grade</option>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((grade) => <option key={grade} value={grade}>{grade}</option>)}
+            </select>
+          </label>
+          <label className="text-[15px] font-semibold">
             {t("Reading language")}
             <select className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={meta.readLang ?? "kn"} onChange={(event) => setMeta({ readLang: event.target.value as Lang })}>
               {READ_LANGS.map((lang) => <option key={lang.id} value={lang.id}>{lang.label}</option>)}
@@ -88,6 +126,11 @@ export function Launch() {
       ) : null}
       {role === "teacher" && !editing ? (
         <button type="button" className="tap mt-2 self-start text-[16px] font-semibold text-indigo underline" onClick={() => setEditing(true)}>{t("Edit class")}</button>
+      ) : null}
+      {role === "teacher" || role === "school" ? (
+        <button type="button" data-testid="launch-adopt" className="tap mt-2 rounded-[10px] border-[1.5px] border-indigo px-3 text-left text-[18px] font-semibold text-indigo" onClick={() => go("#/adopt")}>
+          Admin desk
+        </button>
       ) : null}
       {role ? (
         <div className="mt-2 grid gap-2">

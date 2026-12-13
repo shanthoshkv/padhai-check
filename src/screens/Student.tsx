@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
-import { READ_LANGS, SPEECH_TAG } from "../langs";
+import { READ_LANGS } from "../langs";
 import type { Student as StudentT } from "../types";
 import { ProgressChart } from "../chart";
 import { shareCard } from "../share";
 import { loadClip } from "../speech/audioStore";
-import { canSpeak } from "../speech/tts";
+import { speak, stopSpeaking } from "../speech/tts";
 import type { Attempt, Lang } from "../types";
 import { aserLine, gradeTarget, nipunTarget } from "../score/aser";
 import { addStrings, useT } from "../i18n";
@@ -22,8 +22,6 @@ import { passport } from "../score/passport";
 import { parseNote } from "../score/notes";
 import { listenOnce } from "../speech/stt";
 
-const TAG = SPEECH_TAG;
-
 function HearProgress({ first, last, text, lang }: { first: Attempt; last: Attempt; text: string; lang: Lang }) {
   const { t } = useT();
   const [busy, setBusy] = useState("");
@@ -39,15 +37,12 @@ function HearProgress({ first, last, text, lang }: { first: Attempt; last: Attem
         au.onerror = end;
         stop.current = () => (au.pause(), end());
         void au.play().catch(end);
-      } else if (canSpeak()) {
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = TAG[lang];
-        u.rate = Math.min(1.6, Math.max(0.4, a.wcpm / 80));
-        u.onend = u.onerror = () => done();
-        stop.current = () => (window.speechSynthesis.cancel(), done());
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(u);
-      } else done();
+      } else {
+        let settled = false;
+        const doneOnce = () => { if (!settled) { settled = true; done(); } };
+        stop.current = () => { stopSpeaking(); doneOnce(); };
+        void speak(text, lang, Math.min(1.6, Math.max(0.4, a.wcpm / 80))).then(doneOnce);
+      }
     });
   };
   const run = async (list: [string, Attempt][]) => {

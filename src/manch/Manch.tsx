@@ -7,7 +7,9 @@ import { Drill } from "./Drill";
 import { Mentor, PracticeLog } from "./Mentor";
 import { Panel } from "./Panel";
 import { Progress } from "./Progress";
+import { chooseFolder, folderPickerAvailable, forgetFolder, savedFolderName } from "./folder";
 import { ladderIndex, LADDER } from "./score";
+import { Skills } from "./Skills";
 import { mid, useManch } from "./state";
 import { mt } from "./strings";
 import { Talk } from "./Talk";
@@ -29,7 +31,7 @@ const GOALS: [ManchGoal, string][] = [
 ];
 
 export function Manch({ rest }: { rest: string }) {
-  const { m } = useManch();
+  const { m, ui } = useManch();
   const [head, id] = rest.split("/");
   let body = <Home />;
   if (!m.profile) body = <Profile />;
@@ -39,6 +41,7 @@ export function Manch({ rest }: { rest: string }) {
   else if (head === "progress") body = <Progress />;
   else if (head === "mentor") body = <Mentor />;
   else if (head === "log") body = <PracticeLog />;
+  else if (head === "skills") body = <Skills ui={ui} />;
   else if (head === "settings") body = <Settings />;
   else if (head === "camera") body = <Camera />;
   return (
@@ -90,6 +93,7 @@ function Home() {
   const room = LADDER[ladderIndex(m.reps)];
   const name = ui === "hi" ? room.hi : ui === "kn" ? room.kn : room.en;
   const links = [
+    ["#/manch/skills", "Skills"],
     ["#/manch/drill", "Drills"],
     ["#/manch/panel", "The Panel"],
     ["#/manch/talk", "Talk rehearsal"],
@@ -125,6 +129,7 @@ function Settings() {
       <p>{tr("Language")}: {tr(m.profile?.lang === "hi" ? "Hindi" : "English")}</p>
       <button type="button" className="m-ghost" onClick={() => save({ ...m, profile: undefined })}>{tr("Change stage and goal")}</button>
       <button type="button" className="m-ghost" onClick={() => go("#/manch/camera")}>{tr("Camera rehearsal")}</button>
+      <FolderPick ui={ui} />
       <div className="m-card m-grid">
         <p>{tr("What we keep")}</p>
         <p>{tr("The audio clip and the scores, on this device only.")}</p>
@@ -153,6 +158,52 @@ function Settings() {
       {gone ? <p>{tr("Deleted.")}</p> : null}
     </div>
   );
+}
+
+function FolderPick({ ui }: { ui: string }) {
+  const tr = (key: string, vars?: Record<string, string | number>) => mt(ui, key, vars);
+  const [name, setName] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    void savedFolderName().then(setName).catch(() => setName(null));
+  }, []);
+  if (!folderPickerAvailable()) return <p>{tr("This browser cannot pick a folder. Chrome or Edge can.")}</p>;
+  return (
+    <div className="m-card m-grid" data-testid="manch-folder">
+      <p className="font-bold">{tr("Save folder")}</p>
+      <p>{name ? tr("Folder: {name}", { name }) : tr("No folder yet. Kept recordings stay in this browser.")}</p>
+      <button
+        type="button"
+        className="m-btn"
+        data-testid="manch-choose-folder"
+        onClick={() => {
+          void chooseFolder().then((picked) => {
+            setName(picked);
+            setNote("");
+          }).catch((error: unknown) => {
+            if (cancelled(error)) return;
+            if (error instanceof Error && error.message === "unavailable") {
+              setNote(tr("This browser cannot pick a folder. Chrome or Edge can."));
+              return;
+            }
+            setNote(tr("Could not write to the folder."));
+          });
+        }}
+      >
+        {tr("Choose a folder")}
+      </button>
+      {name ? (
+        <button type="button" className="m-ghost" onClick={() => { void forgetFolder().then(() => { setName(null); setNote(""); }); }}>
+          {tr("Forget the folder")}
+        </button>
+      ) : null}
+      {note ? <p>{note}</p> : null}
+    </div>
+  );
+}
+
+function cancelled(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "name" in error && (error as { name: string }).name === "AbortError";
 }
 
 function Camera() {

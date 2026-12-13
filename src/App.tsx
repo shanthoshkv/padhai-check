@@ -33,10 +33,12 @@ const Listen = lazy(() => import("./screens/Listen").then((m) => ({ default: m.L
 const Mats = lazy(() => import("./screens/Mats").then((m) => ({ default: m.Mats })));
 const News = lazy(() => import("./screens/News").then((m) => ({ default: m.News })));
 const Friday = lazy(() => import("./screens/Friday").then((m) => ({ default: m.Friday })));
+const Adopt = lazy(() => import("./screens/Adopt").then((m) => ({ default: m.Adopt })));
+const LiveClass = lazy(() => import("./screens/LiveClass").then((m) => ({ default: m.LiveClass })));
 const Manch = lazy(() => import("./manch/Manch").then((m) => ({ default: m.Manch })));
 
 /** Office screens are used on a laptop or tablet, so they get a wide page and no phone nav. */
-const WIDE: Route["name"][] = ["school", "district", "curriculum", "benchmark", "india", "mela"];
+const WIDE: Route["name"][] = ["school", "district", "curriculum", "benchmark", "india", "mela", "adopt"];
 
 function useRoute(): { route: Route; generation: number } {
   const [route, setRoute] = useState<Route>(() => parseHash(location.hash));
@@ -82,6 +84,8 @@ export function App() {
   else if (route.name === "benchmark") screen = <Benchmark />;
   else if (route.name === "parent") screen = <Parent />;
   else if (route.name === "india") screen = <India />;
+  else if (route.name === "adopt") screen = <Adopt />;
+  else if (route.name === "live") screen = <LiveClass />;
   else if (route.name === "mela") screen = <Mela />;
   else if (route.name === "self") screen = <Self />;
   else if (route.name === "numeracy") screen = <Numeracy />;
@@ -129,9 +133,9 @@ export function App() {
 }
 
 const HUBS = {
-  teacher: [["#/class", "Class"], ["#/test", "Check"], ["#/practice", "Practice"], ["#/report", "Report"], ["#/content", "Passages"], ["#/curriculum", "Curriculum"], ["#/benchmark", "Accuracy check"], ["#/prep", "Exam practice"]],
+  teacher: [["#/class", "Class"], ["#/live", "Live class"], ["#/test", "Check"], ["#/practice", "Practice"], ["#/report", "Report"], ["#/content", "Passages"], ["#/curriculum", "Curriculum"], ["#/benchmark", "Accuracy check"], ["#/prep", "Exam practice"]],
   child: [["#/home", "Home"], ["#/self", "Check my own reading"], ["#/numeracy", "Numbers"], ["#/practice", "Practice"], ["#/speak", "Speak"]],
-  school: [["#/school", "I'm the head teacher"], ["#/district", "Block / district office"], ["#/india", "India"], ["#/mela", "Mela"]],
+  school: [["#/school", "I'm the head teacher"], ["#/district", "Block / district office"], ["#/india", "India"], ["#/adopt", "Admin desk"], ["#/mela", "Mela"]],
 } as const;
 
 function NavButton({ on, label, onClick, children }: { on: boolean; label: string; onClick: () => void; children: React.ReactNode }) {

@@ -15,8 +15,6 @@ export default {
   "Live listening needs Chrome or Edge.": { hi: "लाइव सुनने के लिए Chrome या Edge चाहिए.", kn: "ಲೈವ್ ಆಲಿಸಲು Chrome ಅಥವಾ Edge ಬೇಕು." },
   "Speech-to-text needs the network. Demo mode still works.": { hi: "आवाज़ पहचानने के लिए नेटवर्क चाहिए. डेमो मोड फिर भी चलता है.", kn: "ಮಾತನ್ನು ಪಠ್ಯವಾಗಿಸಲು ಜಾಲ ಬೇಕು. ಡೆಮೊ ಮೋಡ್ ಆಗಲೂ ಕೆಲಸ ಮಾಡುತ್ತದೆ." },
   "This phone is nearly out of space. Open the report and tap Save the class file.": { hi: "इस फ़ोन में जगह लगभग खत्म है. रिपोर्ट खोलकर कक्षा फ़ाइल सहेजें दबाएँ.", kn: "ಈ ಫೋನ್‌ನಲ್ಲಿ ಜಾಗ ಇಲ್ಲವಾಗಿದೆ. ವರದಿ ತೆರೆದು ತರಗತಿ ಫೈಲ್ ಉಳಿಸಿ ಒತ್ತಿರಿ." },
-  "Text size": { hi: "अक्षर का आकार", kn: "ಅಕ್ಷರದ ಗಾತ್ರ" },
-  "High contrast": { hi: "ज़्यादा कंट्रास्ट", kn: "ಹೆಚ್ಚು ವ್ಯತ್ಯಾಸ" },
   "Word practice": { hi: "शब्द अभ्यास", kn: "ಪದ ಅಭ್ಯಾಸ" },
   "Say it": { hi: "बोलिए", kn: "ಹೇಳಿ" },
   "Meaning": { hi: "अर्थ", kn: "ಅರ್ಥ" },

@@ -17,6 +17,8 @@ export type Route =
   | { name: "benchmark" }
   | { name: "parent" }
   | { name: "india" }
+  | { name: "adopt" }
+  | { name: "live" }
   | { name: "mela" }
   | { name: "self" }
   | { name: "numeracy" }
@@ -49,6 +51,8 @@ export function parseHash(hash: string): Route {
   if (parts[0] === "benchmark") return { name: "benchmark" };
   if (parts[0] === "parent") return { name: "parent" };
   if (parts[0] === "india") return { name: "india" };
+  if (parts[0] === "adopt") return { name: "adopt" };
+  if (parts[0] === "live") return { name: "live" };
   if (parts[0] === "mela") return { name: "mela" };
   if (parts[0] === "self") return { name: "self" };
   if (parts[0] === "numeracy") return { name: "numeracy" };

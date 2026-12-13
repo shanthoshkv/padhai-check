@@ -1,7 +1,36 @@
+import { useEffect, useState } from "react";
 import { useStore } from "./store";
-import type { Lang } from "./types";
+import type { UiLang } from "./types";
 
-/** English text is the key. Missing hi/kn entries fall back to the English key itself. */
+/** English text is the key. hi/kn live here. Other languages load from src/locales. */
+const packs = new Map<string, Record<string, string>>();
+const pending = new Set<string>();
+const subs = new Set<() => void>();
+
+function publish() {
+  subs.forEach((fn) => fn());
+}
+
+/** Test hook and locale loader. Replaces the pack for one language. */
+export function applyLocale(lang: string, dict: Record<string, string>) {
+  packs.set(lang, dict);
+  publish();
+}
+
+function loadLocale(lang: string) {
+  if (lang === "en" || lang === "hi" || lang === "kn" || packs.has(lang) || pending.has(lang)) return;
+  pending.add(lang);
+  import("./locales/load")
+    .then((m) => m.loadLocale(lang))
+    .then((dict) => {
+      if (dict && Object.keys(dict).length) packs.set(lang, dict);
+    })
+    .finally(() => {
+      pending.delete(lang);
+      publish();
+    });
+}
+
 const D: Record<string, { hi: string; kn: string }> = {
   // Launch
   "Language": { hi: "भाषा", kn: "ಭಾಷೆ" },
@@ -262,6 +291,10 @@ const D: Record<string, { hi: string; kn: string }> = {
   "{b} is {n} {u} behind {a}": { hi: "{b}, {a} से {n} {u} पीछे है", kn: "{b}, {a} ಗಿಂತ {n} {u} ಹಿಂದೆ ಇದೆ" },
   "{b} is {n} {u} ahead of {a}": { hi: "{b}, {a} से {n} {u} आगे है", kn: "{b}, {a} ಗಿಂತ {n} {u} ಮುಂದೆ ಇದೆ" },
   "Compare": { hi: "तुलना करें", kn: "ಹೋಲಿಸಿ" },
+  "Compare states or districts": { hi: "राज्यों या ज़िलों की तुलना करें", kn: "ರಾಜ್ಯ ಅಥವಾ ಜಿಲ್ಲೆಗಳನ್ನು ಹೋಲಿಸಿ" },
+  "Add another state or district": { hi: "एक और राज्य या ज़िला जोड़ें", kn: "ಇನ್ನೊಂದು ರಾಜ್ಯ ಅಥವಾ ಜಿಲ್ಲೆ ಸೇರಿಸಿ" },
+  "Clear comparison": { hi: "तुलना हटाएँ", kn: "ಹೋಲಿಕೆ ತೆಗೆಯಿರಿ" },
+  "Comparing {n}": { hi: "{n} की तुलना", kn: "{n} ಹೋಲಿಕೆ" },
   "Diff": { hi: "अंतर", kn: "ವ್ಯತ್ಯಾಸ" },
   "Needs help most": { hi: "सबसे ज़्यादा मदद चाहिए", kn: "ಹೆಚ್ಚು ಸಹಾಯ ಬೇಕು" },
   "Lowest 10 in this state": { hi: "इस राज्य के सबसे कमज़ोर 10", kn: "ಈ ರಾಜ್ಯದ ಕೊನೆಯ 10" },
@@ -400,35 +433,69 @@ const D: Record<string, { hi: string; kn: string }> = {
 };
 
 // Per-feature string files (src/strings/*.ts, each `export default { "English": { hi, kn } }`) merge into D.
-for (const extra of Object.values(import.meta.glob<Record<string, { hi: string; kn: string }>>(["./strings/*.ts", "!./strings/speak.ts"], { eager: true, import: "default" }))) Object.assign(D, extra);
+for (const extra of Object.values(import.meta.glob<Record<string, { hi: string; kn: string }>>(["./strings/*.ts", "!./strings/speak.ts", "!./strings/day.ts"], { eager: true, import: "default" }))) Object.assign(D, extra);
 
 export function addStrings(extra: Record<string, { hi: string; kn: string }>) {
   Object.assign(D, extra);
+  publish();
 }
 
 const fill = (s: string, v?: Record<string, string | number>) =>
   v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s;
 
-/** Languages the app chrome is translated into. Reading languages (ta/te/mr too) are wider: see READ_LANGS. */
-export type UiLang = "en" | "hi" | "kn";
-
-export function translate(lang: Lang, en: string, v?: Record<string, string | number>): string {
-  // ta/te/mr have no UI dictionary: chrome stays English, child-facing lines come from copy.ts.
-  return fill(lang === "en" || lang === "ta" || lang === "te" || lang === "mr" ? en : (D[en]?.[lang] ?? en), v);
+export function translate(lang: string, en: string, v?: Record<string, string | number>): string {
+  const row = D[en] as Record<string, string> | undefined;
+  const extra = packs.get(lang)?.[en];
+  return fill(lang === "en" ? en : (extra ?? row?.[lang] ?? en), v);
 }
 
 export type T = (en: string, v?: Record<string, string | number>) => string;
 
-export function useT(): { t: T; lang: Lang } {
-  const lang = useStore().db.uiLang ?? "en";
-  return { t: (en, v) => translate(lang, en, v), lang };
-}
-
 export const UI_LANGS: { id: UiLang; label: string }[] = [
   { id: "en", label: "English" },
+  { id: "ta", label: "தமிழ்" },
   { id: "hi", label: "हिन्दी" },
   { id: "kn", label: "ಕನ್ನಡ" },
+  { id: "te", label: "తెలుగు" },
+  { id: "mr", label: "मराठी" },
+  { id: "bn", label: "বাংলা" },
+  { id: "gu", label: "ગુજરાતી" },
+  { id: "ml", label: "മലയാളം" },
+  { id: "pa", label: "ਪੰਜਾਬੀ" },
+  { id: "or", label: "ଓଡ଼ିଆ" },
+  { id: "as", label: "অসমীয়া" },
+  { id: "ur", label: "اردو" },
+  { id: "kok", label: "कोंकणी" },
+  { id: "ne", label: "नेपाली" },
+  { id: "sa", label: "संस्कृतम्" },
+  { id: "sd", label: "سنڌي" },
+  { id: "ks", label: "کٲشُر" },
+  { id: "doi", label: "डोगरी" },
+  { id: "mni", label: "মৈতৈলোন্" },
+  { id: "brx", label: "बर'" },
+  { id: "sat", label: "ᱥᱟᱱᱛᱟᱲᱤ" },
+  { id: "mai", label: "मैथिली" },
 ];
+
+export function useT(): { t: T; lang: UiLang } {
+  const saved = useStore().db.uiLang;
+  const lang = UI_LANGS.some((item) => item.id === saved) ? saved! : "en";
+  const [, bump] = useState(0);
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      // Keep the page left to right. Flipping the whole page for Urdu, Sindhi, or Kashmiri pushed the language button off screen.
+      document.documentElement.dir = "ltr";
+      document.documentElement.lang = lang;
+    }
+    const on = () => bump((n) => n + 1);
+    subs.add(on);
+    loadLocale(lang);
+    return () => {
+      subs.delete(on);
+    };
+  }, [lang]);
+  return { t: (en, v) => translate(lang, en, v), lang };
+}
 
 /** Same sentences as score/classview needLine, translated. */
 export function needLineT(t: T, needs: { rank: number }[]): string {

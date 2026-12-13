@@ -81,8 +81,12 @@ const EN: N[] = [["Arjun", "Arjun"], ["Dev", "Dev"]];
 const PROBLEM: Record<string, string[]> = {
   ravi: ["ba/da", "ಕ್ಷ"], fatima: ["ಕ್ಷ"], sneha: ["ಶ/ಷ"], chaitra: ["ಶ/ಷ"], suma: ["ಶ/ಷ"], pooja: ["ಶ/ಷ"], radha: ["ಶ/ಷ"],
 };
-const mk = (lang: Lang, [name, roman]: N, id = roman.toLowerCase()): Student => ({
-  id, name, aliases: [...new Set([name, roman, roman.toLowerCase()])], lang, problemSounds: PROBLEM[id] ?? [],
+const mk = (lang: Lang, [script, roman]: N, id = roman.toLowerCase()): Student => ({
+  id,
+  name: roman,
+  aliases: [...new Set([roman, script, roman.toLowerCase()])],
+  lang,
+  problemSounds: PROBLEM[id] ?? [],
 });
 
 export function genStudents(spec: ClassSpec): Student[] {

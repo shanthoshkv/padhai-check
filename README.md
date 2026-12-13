@@ -83,7 +83,8 @@ npm run build    # static site in dist/
 
 | Engine | When | Notes |
 |---|---|---|
-| Web Speech | default live mode | The browser vendor (Google for Chrome) processes the audio in the cloud. Word timings are estimated, then re-aligned to the voice bursts the mic picks up, so live speed scores are **approximate**. |
+| Edge neural TTS | the app speaks (`npm run dev` or Vercel) | Microsoft neural voices: Neerja (English), Swara (Hindi), Sapna (Kannada), Pallavi (Tamil), Shruti (Telugu), Aarohi (Marathi). No API key. The spoken line is sent to Microsoft. If `/api/tts` fails, the browser voice is used. Docker's static site has no proxy, so it keeps the browser voice. |
+| Web Speech | default live mode, and the TTS fallback | The browser vendor (Google for Chrome) processes the audio in the cloud. Word timings are estimated, then re-aligned to the voice bursts the mic picks up, so live speed scores are **approximate**. |
 | Indian STT | `VITE_STT_URL` set at build time | Your own engine (e.g. Bhashini / AI4Bharat). It receives the POSTed audio and must return `{ "words": [{ "text", "start", "end", "confidence" }] }`. Requests time out after 15 s and fall back to Web Speech. **This is the recommended production path for children's audio (DPDP Act).** |
 
 ```bash

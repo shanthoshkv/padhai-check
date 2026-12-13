@@ -2,6 +2,7 @@ import type { Lang, Word } from "../types";
 import { speechTag } from "../langs";
 import { saveClip } from "./audioStore";
 import { openEar, pitchRose, voicedBursts, type EarFrame } from "./capture";
+import { stopSpeaking } from "./tts";
 import { encodeWav } from "./wav";
 
 /**
@@ -177,11 +178,12 @@ export function retimed(words: Word[], bursts: { start: number; end: number }[],
 }
 
 export interface LiveSession {
-  stop: () => Promise<{ words: Word[]; audioId?: string; frames: EarFrame[] }>;
+  stop: () => Promise<{ words: Word[]; audioId?: string; frames: EarFrame[]; blob?: Blob }>;
   level: () => number;
 }
 
 export async function startLive(lang: Lang, onWords: (words: Word[]) => void, audioId: string, onInterim?: (text: string[]) => void): Promise<LiveSession> {
+  stopSpeaking();
   const ear = await openEar();
   const chunks: Blob[] = [];
   let recorder: MediaRecorder | null = null;
@@ -190,7 +192,7 @@ export async function startLive(lang: Lang, onWords: (words: Word[]) => void, au
     recorder.ondataavailable = (event) => {
       if (event.data.size) chunks.push(event.data);
     };
-    recorder.start();
+    recorder.start(250);
   } catch {
     recorder = null;
   }
@@ -219,33 +221,30 @@ export async function startLive(lang: Lang, onWords: (words: Word[]) => void, au
       const pitches = frames.flatMap((frame) => (frame.f0 ? [frame.f0] : []));
       ear.stop();
       let words = retimed(heard, bursts, pitches);
-      let saved: string | undefined;
-      if (chunks.length) {
-        const blob = new Blob(chunks, { type: chunks[0].type || "audio/webm" });
-        if (import.meta.env.VITE_STT_URL) {
-          try {
-            words = await indianTranscribe(blob, lang);
-            // no word timings from the engine: time them from the voice bursts
-            if (words.every((word) => !word.start && !word.end)) words = retimed(words, bursts, pitches);
-          } catch {
-            /* keep the Web Speech transcript */
-          }
-        }
+      const blob = new Blob(chunks, { type: chunks[0]?.type || "audio/webm" });
+      if (chunks.length && import.meta.env.VITE_STT_URL) {
         try {
-          await saveClip(audioId, blob);
-          saved = audioId;
+          words = await indianTranscribe(blob, lang);
+          if (words.every((word) => !word.start && !word.end)) words = retimed(words, bursts, pitches);
         } catch {
-          saved = undefined;
+          /* keep the Web Speech transcript */
         }
       }
-      return { words, audioId: saved, frames };
+      let saved: string | undefined;
+      try {
+        await saveClip(audioId, blob);
+        saved = audioId;
+      } catch {
+        saved = undefined;
+      }
+      return { words, audioId: saved, frames, blob };
     },
   };
 }
 
 /** Hold-to-talk. `stop` returns the transcript. `onRms` is the live capture level. */
 export async function holdTalk(lang: string, onRms: (level: number) => void): Promise<{ stop: () => string }> {
-  window.speechSynthesis?.cancel();
+  stopSpeaking();
   const ear = await openEar();
   let text = "";
   const timer = window.setInterval(() => onRms(ear.frames.at(-1)?.rms ?? 0), 50);
@@ -269,6 +268,7 @@ export async function holdTalk(lang: string, onRms: (level: number) => void): Pr
 }
 
 export function listenOnce(lang: string, ms = 6000): Promise<string> {
+  stopSpeaking();
   return new Promise((resolve) => {
     let text = "";
     let handle: { stop: () => void } | null = null;

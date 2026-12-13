@@ -4,6 +4,8 @@ import { advance, raStart } from "../readalong";
 import { WisprField } from "../ui";
 import type { ManchRep } from "../types";
 import { Back, CoachCard, Consent, MicTake, type TakeResult } from "./bits";
+import { Meter } from "./Drill";
+import { KeptFile, Replay } from "./Panel";
 import { alignSections, audienceQuestions, bumpStreak, coach, coverage, isGoodRep, ladderIndex, LADDER, splitScript } from "./score";
 import { mid, useManch } from "./state";
 import { mt } from "./strings";
@@ -50,6 +52,8 @@ export function Talk() {
       trailingOff: payload.measures.trailingOff,
       pauseHit: payload.measures.pauseHit,
       good: isGoodRep(payload.measures),
+      melody: payload.measures.melody,
+      loudness: payload.measures.loudness,
       clipId,
       transcript: payload.transcript.slice(0, 1500),
     };
@@ -100,7 +104,10 @@ export function Talk() {
       ) : (
         <>
           {ask ? <Consent ui={ui} onSave={() => { setAsk(false); remember(result, true); }} onScores={() => { setAsk(false); remember(result, false); }} /> : null}
+          <Replay id={result.clipId} label={tr("Play what I just said")} empty={tr("No clip saved.")} />
+          {result.clipId && m.profile?.consent === true ? <KeptFile id={result.clipId} ui={ui} /> : null}
           {advice ? <CoachCard ui={ui} win={advice.win} fix={advice.fix} next={advice.next} word={advice.word} /> : null}
+          <Meter ui={ui} m={result.measures} />
           {sections.map((section, index) => (
             <div key={section.title} className="m-card m-grid">
               <p className="font-bold">{section.title}</p>

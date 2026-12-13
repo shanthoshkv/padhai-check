@@ -16,6 +16,7 @@
     "@fontsource/anek-latin": "^5.3.0",
     "@fontsource/anek-tamil": "^5.3.1",
     "@fontsource/anek-telugu": "^5.3.1",
+    "msedge-tts": "^2.1.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

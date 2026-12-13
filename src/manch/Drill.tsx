@@ -5,7 +5,8 @@ import { dayKey } from "../score/habit";
 import type { ManchGoal, ManchRep } from "../types";
 import { DRILLS, drillLimit, drillPrompt, powerMarkCount } from "./content";
 import { Back, CoachCard, Consent, MicTake, type TakeResult } from "./bits";
-import { bumpStreak, coach, isGoodRep, ladderIndex, LADDER, pauseMarks } from "./score";
+import { KeptFile, Replay } from "./Panel";
+import { bumpStreak, coach, isGoodRep, ladderIndex, LADDER, melodyWord, pauseMarks, twoMinute } from "./score";
 import { mid, useManch } from "./state";
 import { mt } from "./strings";
 
@@ -90,6 +91,8 @@ function DrillRun({
       trailingOff: measures.trailingOff,
       pauseHit: measures.pauseHit,
       good: isGoodRep(measures),
+      melody: measures.melody,
+      loudness: measures.loudness,
       clipId,
       transcript: `${base ? `${base.transcript} ` : ""}${payload.transcript}`.slice(0, 1500),
     };
@@ -121,6 +124,8 @@ function DrillRun({
       {result ? (
         <>
           {ask ? <Consent ui={ui} onSave={() => { setAsk(false); remember(result, true); }} onScores={() => { setAsk(false); remember(result, false); }} /> : null}
+          <Replay id={result.clipId} label={tr("Play what I just said")} empty={tr("No clip saved.")} />
+          {result.clipId && m.profile?.consent === true ? <KeptFile id={result.clipId} ui={ui} /> : null}
           <CoachCard ui={ui} win={advice.win} fix={advice.fix} next={advice.next} word={advice.word} />
           {shown ? <Meter ui={ui} m={shown} /> : null}
           <button type="button" className="m-btn" onClick={() => { setResult(null); setFirst(null); setTake(0); setRun((value) => value + 1); }}>{tr("Try again")}</button>
@@ -136,20 +141,29 @@ function emptyMeasures() {
   return {
     talkSec: 0, wpm: 0, fillers: 0, fillersPerMin: 0, hedges: 0, hedgesPerMin: 0, upspeak: 0, deliberate: 0, deadAir: 0,
     signposts: [] as string[], strongStart: false, timeOk: false, beforeBell: true, trailingOff: false, paceOk: false, pauseHit: 1, topWord: "", tokens: 0,
+    melody: null, loudness: null,
   };
 }
 
-export function Meter({ ui, m }: { ui: string; m: { wpm: number; fillersPerMin: number; beforeBell: boolean; strongStart: boolean; deadAir: number; signposts: string[] | number } }) {
+export function Meter({ ui, m }: { ui: string; m: { talkSec: number; wpm: number; fillersPerMin: number; beforeBell: boolean; strongStart: boolean; deadAir: number; deliberate: number; melody: number | null; loudness: number | null; signposts: string[] | number } }) {
   const tr = (key: string) => mt(ui, key);
   const posts = Array.isArray(m.signposts) ? m.signposts.length : m.signposts;
+  const melody = m.melody == null ? tr("Needs a microphone") : `${m.melody} ${tr("semitones")} · ${tr(melodyWord(m.melody))}`;
+  const loud = m.loudness == null ? tr("Needs a microphone") : `${m.loudness} ${tr("dB")}`;
   return (
-    <div className="m-card m-grid">
+    <div className="m-card m-grid" data-testid="manch-meter">
+      <p className="m-row"><span>{tr("Time")}</span><span>{Math.round(m.talkSec)}{tr("s")}</span></p>
+      <p className="m-row"><span>{tr("Two-minute rule")}</span><span>{tr(twoMinute(m.talkSec))}</span></p>
       <p className="m-row"><span>{tr("Pace")}</span><span>{m.wpm} {tr("words a minute")}</span></p>
       <p className="m-row"><span>{tr("Fillers")}</span><span>{m.fillersPerMin.toFixed(1)}</span></p>
+      <p className="m-row" data-testid="manch-melody"><span>{tr("Melody")}</span><span>{melody}</span></p>
+      <p className="m-row"><span>{tr("Loudness")}</span><span>{loud}</span></p>
+      <p className="m-row"><span>{tr("Useful silence")}</span><span>{m.deliberate}</span></p>
       <p className="m-row"><span>{tr("Before the bell")}</span><span>{m.beforeBell ? tr("Yes") : tr("No")}</span></p>
       <p className="m-row"><span>{tr("Strong start")}</span><span>{m.strongStart ? tr("Yes") : tr("No")}</span></p>
       <p className="m-row"><span>{tr("Dead air")}</span><span>{m.deadAir}</span></p>
       <p className="m-row"><span>{tr("Signposts")}</span><span>{posts}</span></p>
+      <button type="button" className="m-link" onClick={() => go("#/manch/skills")}>{tr("Skills")}</button>
     </div>
   );
 }

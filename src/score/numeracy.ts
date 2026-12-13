@@ -39,15 +39,16 @@ const digits = (s: string) =>
   s.replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 0x966)).replace(/[೦-೯]/g, (c) => String(c.charCodeAt(0) - 0xce6));
 
 /** Spoken or typed answer -> integer, or null when no number was heard. */
-export function parseSpokenNumber(text: string, lang: Lang): number | null {
+export function parseSpokenNumber(text: string, lang: string): number | null {
   const s = digits(text.normalize("NFKC").toLowerCase());
   const d = s.match(/\d+/);
   if (d) return Number(d[0]);
+  const words = TABLE[lang as Lang] ?? EN;
   let total = 0;
   let cur = 0;
   let any = false;
   for (const w of s.split(/[^\p{L}\p{M}]+/u)) {
-    const n = TABLE[lang][w] ?? EN[w];
+    const n = words[w] ?? EN[w];
     if (n === undefined) continue;
     any = true;
     if (n === 100) {

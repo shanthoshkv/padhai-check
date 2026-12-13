@@ -78,6 +78,20 @@ export interface ClassMeta {
   udise?: string;
   /** Class reading language chosen at setup. */
   readLang?: Lang;
+  /** State code, for example KA. */
+  state?: string;
+  /** Academic year, June to March, for example 2026-27. */
+  year?: string;
+  medium?: Lang;
+  homeLang?: Lang;
+  /** Second grade when the room is multi-grade. 0 means one grade. */
+  grade2?: number;
+  /** Last 6 digits of the UDISE code. The head teacher shares this. */
+  schoolCode?: string;
+  /** Shared phone is locked until a same-day guest PIN. */
+  locked?: boolean;
+  /** When the teacher agreed that audio stays on the phone. */
+  consentAt?: string;
 }
 
 export interface Student {
@@ -265,6 +279,8 @@ export interface ManchRep {
   clipId?: string;
   /** Recognised words, kept for the debrief. Never placed on a share card. */
   transcript: string;
+  melody?: number | null;
+  loudness?: number | null;
 }
 
 export interface ManchAnswer {
@@ -283,6 +299,9 @@ export interface ManchAnswer {
   keyCount: number;
   clipId?: string;
   restartSec?: number;
+  melody?: number | null;
+  loudness?: number | null;
+  silences?: number;
 }
 
 export interface ManchSession {
