@@ -177,7 +177,7 @@ export function roundDates(now: number): RoundDates {
 }
 
 const HERO: Record<string, number[]> = { ananya: [18, 38, 55, 62], manju: [30, 29, 31, 30], imran: [24, 27], sneha: [22, 28, 33, 36] };
-const BASE: Record<number, number> = { 2: 27, 3: 33, 4: 38 };
+const BASE: Record<number, number> = { 1: 18, 2: 27, 3: 33, 4: 38, 5: 46 };
 export const SYNTH_HEROES = { star: "ananya", plateau: "manju", absent: "imran", soundStuck: "sneha" };
 export const demoAudioId = (file: string) => `demo:${file}`;
 export const HERO_AUDIO = { starDay1: "ananya-day1.mp3", starToday: "ananya-today.mp3", plateauToday: "manju-today.mp3" };

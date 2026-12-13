@@ -51,6 +51,7 @@ export function CommandBar({ onCommand, onUndo, startOpen = false }: { onCommand
     <section className="grid gap-3 rounded-[4px] border border-rule bg-white p-3" data-testid="command-bar">
       <WisprField
         value={text}
+        speech="en"
         onChange={(next) => setText(correctNames(next, db.students))}
         example="start Ravi's check · who needs help today?"
         testId="teacher-command-field"

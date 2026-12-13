@@ -111,6 +111,16 @@ export function District() {
                 {t("VSK export (mock format)")}
               </BigButton>
             </div>
+            <section className="rounded-[10px] border-[1.5px] border-redpen p-3" data-testid="district-visit">
+              <h2 className="text-[20px] font-bold text-redpen">Visit these first</h2>
+              <ol className="list-decimal pl-6 text-[17px]">
+                {ranked.slice(-3).reverse().map(({ s, r }) => (
+                  <li key={s.school}>
+                    <b>{s.school}</b>: {r.pct}% at NIPUN, {r.children - r.assessed} children not checked
+                  </li>
+                ))}
+              </ol>
+            </section>
             <ol className="grid gap-3" data-testid="district-list">
               {ranked.map(({ s, r }, i) => (
                 <li key={s.school} className="grid items-center gap-2 border-b border-indigo/15 pb-3 sm:grid-cols-[2rem_1.2fr_5rem_1.6fr_auto]">

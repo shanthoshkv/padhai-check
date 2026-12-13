@@ -10,7 +10,7 @@ import { speak } from "../speech/tts";
 import { latestAttempt } from "../storage";
 import { useT } from "../i18n";
 import { useStore } from "../store";
-import { BigButton, IconHouse, SpeakerButton, Top } from "../ui";
+import { BigButton, IconHouse, SpeakerButton, Top, Stars, starCount } from "../ui";
 
 export function Home() {
   const { db } = useStore();
@@ -144,6 +144,7 @@ export function HomeStudent({ id }: { id: string }) {
         <h1 className="text-center text-[40px] font-bold leading-tight" lang={student.lang}>
           {student.name}
         </h1>
+        {latest ? <Stars count={starCount(latest.accuracy)} /> : null}
       </div>
       <div className="mt-6 grid gap-3">
         <BigButton testId="home-read" onClick={() => go(`#/test?home=${student.id}`)}>

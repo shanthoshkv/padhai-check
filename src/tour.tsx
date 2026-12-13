@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { go, type Route } from "./router";
 import { useT } from "./i18n";
 import { useStore } from "./store";
+import { switchClass } from "./classes";
 import { parentHash } from "./parentlink";
 import type { DB } from "./types";
 
@@ -29,7 +30,7 @@ const read = (): number | null => {
 };
 
 export function Tour({ route }: { route: Route }) {
-  const { db } = useStore();
+  const { db, update } = useStore();
   const { t } = useT();
   const [step, setStep] = useState<number | null>(read);
   const card = useRef<HTMLElement>(null);
@@ -48,7 +49,11 @@ export function Tour({ route }: { route: Route }) {
 
   // #/tour is the shareable entry point: start at step 1.
   useEffect(() => {
-    if (route.name === "tour") goTo(0);
+    if (route.name === "tour") {
+      // the story uses Ravi and Ananya, who are in 3B
+      if (db.demoMode) update((current) => switchClass(current, "3B"));
+      goTo(0);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.name]);
 

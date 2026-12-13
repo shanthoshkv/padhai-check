@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { CommandBar } from "../commandbar";
+import { useTri } from "../tri";
+const ClassSwitch = lazy(() => import("../classswitch").then((m) => ({ default: m.ClassSwitch })));
 import { bulkFirst, bulkHash } from "../score/bulk";
 const FiveToday = lazy(() => import("./FiveToday").then((m) => ({ default: m.FiveToday })));
 import { commandRoute } from "../score/dispatch";
@@ -32,6 +34,8 @@ const ORDER: Diagnosis[] = ["decoding", "speed", "phrasing", "comprehension"];
 export function Dashboard() {
   const { db, update } = useStore();
   const { t, lang } = useT();
+  const tr = useTri();
+  const [card, setCard] = useState("");
   const needs = whoNeedsMe(db.students, db.attempts, Date.now(), db.visits, db.absences);
   const ready = stretchStudents(db);
   const warnings = earlyWarnings(db.students, db.attempts);
@@ -140,9 +144,10 @@ export function Dashboard() {
 
   return (
     <main data-testid="dashboard" className="pb-4">
-      <Top title={t("Class {c}", { c: "3B" })} onBack={() => go("#/")} />
+      <Top title={t("Class {c}", { c: db.meta?.className || "3B" })} onBack={() => go("#/")} />
       <div className="grid gap-3 pl-14 pr-4 pt-3">
         <LangSwitch />
+        <Suspense fallback={null}><ClassSwitch /></Suspense>
         <CommandBar
           startOpen
           onCommand={(cmd) => run(cmd)}
@@ -156,6 +161,30 @@ export function Dashboard() {
         />
       </div>
       <div className="grid gap-5 pl-14 pr-4 py-4">
+        {(() => {
+          const cards = [
+            ["On target", db.students.filter((s) => (latestCheck(db, s.id)?.wcpm ?? -1) >= target), "text-leaf"],
+            ["Need help", db.students.filter((s) => { const a = latestCheck(db, s.id); return a && a.wcpm < target; }), "text-redpen"],
+            ["Not checked this week", db.students.filter((s) => { const a = latestCheck(db, s.id); return !a || Date.now() - +new Date(a.at) > 7 * 864e5; }), "text-indigo"],
+          ] as const;
+          return (
+            <div data-testid="class-strip">
+              <div className="grid grid-cols-3 gap-2 text-center">
+                {cards.map(([label, list, tone]) => (
+                  <button key={label} type="button" aria-expanded={card === label} onClick={() => setCard(card === label ? "" : label)} className={`tap flex flex-col items-center rounded-[10px] border-[1.5px] p-2 ${card === label ? "border-indigo bg-indigo/10" : "border-indigo"}`}>
+                    <span className={`text-[30px] font-bold ${tone}`}>{list.length}</span>
+                    <span className="text-[13px] leading-tight">{tr(label)}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1">
+                {cards.find(([label]) => label === card)?.[1].map((s) => (
+                  <button key={s.id} type="button" className="tap rounded-full border border-indigo px-3 text-[16px] text-indigo" onClick={() => go(`#/student/${s.id}`)}>{s.name}</button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
         <Suspense fallback={null}><FiveToday /></Suspense>
         <section>
           <h2 className="text-[26px] font-bold text-indigo">{t("Who needs me today")}</h2>
@@ -366,11 +395,11 @@ export function Dashboard() {
                 return;
               }
               update((current) => addStudent(current, added.name, added.lang));
-              setNotice(t("{n} joined class {c}.", { n: added.name, c: "3B" }));
+              setNotice(t("{n} joined class {c}.", { n: added.name, c: db.meta?.className || "3B" }));
               setChildText("");
             }}
           >
-            {t("Add to class {c}", { c: "3B" })}
+            {t("Add to class {c}", { c: db.meta?.className || "3B" })}
           </BigButton>
         </section>
 

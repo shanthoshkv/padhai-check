@@ -65,7 +65,7 @@ docker compose up --build
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 113 tests (CI runs build + tests on every push)
+npm test         # 198 tests (CI runs build + tests on every push)
 npm run eval     # accuracy harness, see eval/README.md
 npm run build    # static site in dist/
 ```

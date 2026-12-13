@@ -26,6 +26,7 @@ import { useStore } from "../store";
 import type { Attempt, Diagnosis, Level, Passage, Student, Word } from "../types";
 import { BENCHMARK, LEVEL_NAME, listenSeconds } from "../types";
 import { ReadAlong } from "../readalong";
+import { READ_LANGS } from "../langs";
 import { BigButton, MicRing, SpeakerButton, Stars, Top, WisprField, starCount } from "../ui";
 
 const DEMOS: { id: DemoKind; label: string; note: string }[] = [
@@ -575,6 +576,22 @@ export function Assess() {
           <Top title={t("Demo reading")} onBack={() => (homeStudent ? go("#/home") : setStep("command"))} />
           <div className="grid gap-3 pl-14 pr-4 py-4">
             <p className="text-[18px] leading-snug">{t("Pick a recorded child. The check uses their timing, not the room.")}</p>
+            {student ? (
+              <label className="text-[16px] font-semibold">
+                {t("Reading language")}
+                <select
+                  className="mt-1 w-full rounded-[10px] border-[1.5px] border-indigo bg-white px-3 py-2 text-[18px] text-ink"
+                  data-testid="check-lang"
+                  value={student.lang}
+                  onChange={(e) => {
+                    const lang = e.target.value as typeof student.lang;
+                    update((d) => ({ ...d, students: d.students.map((s) => (s.id === student.id ? { ...s, lang } : s)) }));
+                  }}
+                >
+                  {READ_LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+                </select>
+              </label>
+            ) : null}
             {DEMOS.map((item) => (
               <button
                 key={item.id}
@@ -740,10 +757,11 @@ function Confirm({
   onNo: () => void;
 }) {
   const { t } = useT();
+  const { db } = useStore();
   return (
     <section className="grid gap-3 rounded-[4px] border border-rule bg-white p-4" data-testid="confirm">
       <div className="grid grid-cols-3 gap-2">
-        <CommandChip label={t("Class")} value="3B" on />
+        <CommandChip label={t("Class")} value={db.meta?.className || "3B"} on />
         <CommandChip label={t("Child")} value={student.name} on />
         <CommandChip label={t("Level")} value={t(LEVEL_NAME[level])} on />
       </div>

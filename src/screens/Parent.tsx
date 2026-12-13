@@ -50,6 +50,13 @@ export function Parent() {
       </main>
     );
   const last = s.c[s.c.length - 1];
+  const ACTIVITY: Record<string, string[]> = {
+    en: ["Read one shop sign together each day.", "Ask your child to tell you a story at dinner.", "Read four lines aloud, then let your child read them.", "Find five things at home that start with the same sound."],
+    hi: ["रोज़ एक दुकान का बोर्ड साथ में पढ़ें.", "खाने के समय बच्चे से एक कहानी सुनें.", "चार पंक्तियाँ पढ़कर सुनाएँ, फिर बच्चा पढ़े.", "घर में एक ही ध्वनि से शुरू होने वाली पाँच चीज़ें खोजें."],
+    kn: ["ದಿನಕ್ಕೆ ಒಂದು ಅಂಗಡಿ ಫಲಕವನ್ನು ಒಟ್ಟಿಗೆ ಓದಿ.", "ಊಟದ ಸಮಯದಲ್ಲಿ ಮಗುವಿನಿಂದ ಒಂದು ಕಥೆ ಕೇಳಿ.", "ನಾಲ್ಕು ಸಾಲು ಓದಿ ಹೇಳಿ, ನಂತರ ಮಗು ಓದಲಿ.", "ಮನೆಯಲ್ಲಿ ಒಂದೇ ಧ್ವನಿಯಿಂದ ಶುರುವಾಗುವ ಐದು ವಸ್ತುಗಳನ್ನು ಹುಡುಕಿ."],
+  };
+  const list = ACTIVITY[s.l] ?? ACTIVITY.en;
+  const activity = list[Math.floor(Date.now() / (7 * 864e5)) % list.length];
   const word = s.t.match(/"([^"]+)"/)?.[1];
   return (
     <main className="grid gap-4 p-5" lang={s.l}>
@@ -61,6 +68,7 @@ export function Parent() {
       <section className="rounded-[10px] border-[1.5px] border-leaf bg-chalk p-4">
         <h2 className="text-[22px] font-bold">{tt("What to practise at home")}</h2>
         <p className="mt-1 text-[20px]">{s.t}</p>
+        <p className="mt-2 text-[20px] font-semibold">⭐ {activity}</p>
         <div className="mt-3">
           <button type="button" onClick={() => void speakMessage(s.l, tt, word)} className="tap inline-flex items-center gap-2 rounded-[10px] border-[1.5px] border-indigo px-4 text-[18px] font-semibold text-indigo">
             <IconSpeaker /> {tt("Hear the message")}

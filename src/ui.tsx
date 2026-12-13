@@ -148,7 +148,10 @@ export function WisprField({
   testId = "wispr-field",
   autoFocus = false,
   choose,
+  speech,
 }: {
+  /** Recognition language, when it should differ from the UI language. */
+  speech?: string;
   value: string;
   onChange: (value: string) => void;
   example?: string;
@@ -188,7 +191,7 @@ export function WisprField({
   function begin() {
     if (session.current || pending.current) return;
     setLive(true);
-    const job = holdTalk(lang, (level) => {
+    const job = holdTalk(speech ?? lang, (level) => {
       bars.current = [...bars.current.slice(1), level];
       paint((n) => n + 1);
     }, choose).then((talk) => {

@@ -14,6 +14,7 @@ const CLASS_KEY = "padhai-class-set";
 const HUBS = {
   teacher: [
     ["#/class", "Class", "launch-teacher"],
+    ["#/progress", "Show progress", "launch-progress"],
     ["#/live", "Live class", "launch-live"],
     ["#/test", "Check", ""],
     ["#/report", "Report", ""],

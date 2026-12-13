@@ -36,6 +36,7 @@ const News = lazy(() => import("./screens/News").then((m) => ({ default: m.News 
 const Friday = lazy(() => import("./screens/Friday").then((m) => ({ default: m.Friday })));
 const Adopt = lazy(() => import("./screens/Adopt").then((m) => ({ default: m.Adopt })));
 const LiveClass = lazy(() => import("./screens/LiveClass").then((m) => ({ default: m.LiveClass })));
+const Progress = lazy(() => import("./screens/Progress").then((m) => ({ default: m.Progress })));
 const Manch = lazy(() => import("./manch/Manch").then((m) => ({ default: m.Manch })));
 
 /** Office screens are used on a laptop or tablet, so they get a wide page and no phone nav. */
@@ -96,6 +97,7 @@ export function App() {
   else if (route.name === "mats") screen = <Mats />;
   else if (route.name === "news") screen = <News />;
   else if (route.name === "friday") screen = <Friday />;
+  else if (route.name === "progress") screen = <Progress />;
   else if (route.name === "manch") screen = <Manch rest={route.rest} />;
 
   return (
@@ -135,7 +137,7 @@ export function App() {
 }
 
 const HUBS = {
-  teacher: [["#/class", "Class"], ["#/live", "Live class"], ["#/test", "Check"], ["#/practice", "Practice"], ["#/report", "Report"], ["#/content", "Passages"], ["#/curriculum", "Curriculum"], ["#/benchmark", "Accuracy check"], ["#/prep", "Exam practice"]],
+  teacher: [["#/class", "Class"], ["#/progress", "Show progress"], ["#/live", "Live class"], ["#/test", "Check"], ["#/practice", "Practice"], ["#/report", "Report"], ["#/content", "Passages"], ["#/curriculum", "Curriculum"], ["#/benchmark", "Accuracy check"], ["#/prep", "Exam practice"]],
   child: [["#/home", "Home"], ["#/self", "Check my own reading"], ["#/numeracy", "Numbers"], ["#/practice", "Practice"], ["#/speak", "Speak"]],
   school: [["#/school", "I'm the head teacher"], ["#/district", "Block / district office"], ["#/india", "India"], ["#/adopt", "Admin desk"], ["#/mela", "Mela"]],
 } as const;

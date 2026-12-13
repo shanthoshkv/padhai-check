@@ -5,8 +5,9 @@ import { consentLine } from "../score/national";
 import { addStudent } from "../storage";
 import { loadClip } from "../speech/audioStore";
 import { startLive, type LiveSession } from "../speech/stt";
+import { speak as say } from "../speech/tts";
 import { useStore } from "../store";
-import type { Lang, Passage } from "../types";
+import type { AlignedToken, Lang, Passage } from "../types";
 
 const SPEAK: { id: Lang; label: string }[] = [
   { id: "en", label: "English" },
@@ -116,6 +117,7 @@ export function LiveClass() {
   const [line, setLine] = useState("");
   const [speak, setSpeak] = useState<Lang>("en");
   const [heard, setHeard] = useState("");
+  const [marks, setMarks] = useState<AlignedToken[]>([]);
   const [level, setLevel] = useState(0);
   const [on, setOn] = useState(false);
   const [msg, setMsg] = useState("");
@@ -127,6 +129,9 @@ export function LiveClass() {
   const live = useRef<LiveSession | null>(null);
   const meter = useRef(0);
   const folder = stack[stack.length - 1];
+  const sample = db.passages.find((p) => p.lang === speak && p.level === "sentences" && !p.custom && !p.practice)?.text ?? "";
+  const target = line.trim() || sample;
+  const right = marks.filter((m) => m.status === "correct" || m.status === "selfCorrected").length;
   const path = diskPath || stack.map((dir) => dir.name).join(" / ");
   const today = new Date().toISOString().slice(0, 10);
   const takes = db.attempts.filter((a) => a.id.startsWith("live-") && a.at.slice(0, 10) === today);
@@ -240,6 +245,7 @@ export function LiveClass() {
     if (!who) { setMsg("Type the child's name first."); return; }
     setMsg("");
     setHeard("");
+    setMarks([]);
     setAudioId(undefined);
     try {
       const id = `live-${Date.now().toString(36)}`;
@@ -264,10 +270,11 @@ export function LiveClass() {
     const who = name.trim() || "child";
     const said = result.words.map((word) => word.text).join(" ").trim();
     setHeard(said);
-    const text = line.trim() || said || "(no speech heard)";
+    const text = target || said || "(no speech heard)";
     const passageId = `live-p-${Date.now().toString(36)}`;
     const passage: Passage = { id: passageId, lang: speak, level: "sentences", title: `Live ${who}`, text, custom: true };
     const score = scoreReading({ passage, words: result.words, variants: db.variants });
+    setMarks(said ? score.alignment : []);
     const savedName = fileName(who);
     let where: Dir | undefined = folder;
     if (!where) {
@@ -336,6 +343,7 @@ export function LiveClass() {
     setName(next?.name ?? "");
     setLine("");
     setHeard("");
+    setMarks([]);
     setAudioId(undefined);
     setMsg(next ? `Next: ${next.name}` : "Type the next name.");
   }
@@ -368,6 +376,12 @@ export function LiveClass() {
         <h1 className="text-[26px] font-bold text-indigo">Live class</h1>
       </header>
 
+      <label className="text-[16px] font-semibold">
+        Language of this recording
+        <select data-testid="live-lang" className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={speak} disabled={on} onChange={(event) => { setSpeak(event.target.value as Lang); setLine(""); setMarks([]); setHeard(""); }}>
+          {SPEAK.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>
       <section className="grid gap-2 rounded-[10px] border border-indigo p-3" data-testid="folder-picker">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[18px] font-semibold">Save folder</h2>
@@ -400,15 +414,9 @@ export function LiveClass() {
         </div>
       </section>
 
-      <label className="text-[16px] font-semibold">
-        Language of this recording
-        <select data-testid="live-lang" className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={speak} onChange={(event) => setSpeak(event.target.value as Lang)}>
-          {SPEAK.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </select>
-      </label>
       <div className="flex flex-wrap gap-2">
         {db.students.slice(0, 12).map((student) => (
-          <button key={student.id} type="button" className={`tap rounded-[10px] border px-3 text-[16px] font-semibold ${student.name === name ? "border-indigo bg-indigo text-chalk" : "border-indigo text-indigo"}`} onClick={() => setName(student.name)}>
+          <button key={student.id} type="button" className={`tap rounded-[10px] border px-3 text-[16px] font-semibold ${student.name === name ? "border-indigo bg-indigo text-chalk" : "border-indigo text-indigo"}`} onClick={() => { setName(student.name); setLine(""); setMarks([]); setHeard(""); }}>
             {student.name}
           </button>
         ))}
@@ -419,8 +427,9 @@ export function LiveClass() {
       </label>
       <label className="text-[16px] font-semibold">
         Line to read (optional)
-        <textarea className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" rows={2} value={line} onChange={(event) => setLine(event.target.value.slice(0, 400))} placeholder="Leave blank to keep whatever they say" />
+        <textarea className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" rows={2} value={line} onChange={(event) => setLine(event.target.value.slice(0, 400))} placeholder="Leave blank to use the line below" />
       </label>
+      <p className="rounded-[10px] border border-rule bg-white p-3 text-[24px]" lang={speak} data-testid="live-target">{target}</p>
       <div className="h-3 overflow-hidden rounded-[4px] bg-rule" aria-hidden>
         <div className="h-full bg-leaf" style={{ width: `${Math.min(100, Math.round(level * 400))}%` }} />
       </div>
@@ -435,6 +444,19 @@ export function LiveClass() {
         {audioId ? <button type="button" className="tap rounded-[10px] border border-indigo px-3 text-[18px] font-semibold text-indigo" onClick={() => void play(audioId)}>Play</button> : null}
       </div>
       {msg ? <p className="text-[16px]" data-testid="live-msg">{msg}</p> : null}
+      {marks.length ? (
+        <section className="grid gap-2 rounded-[10px] border border-indigo p-3" data-testid="live-marks">
+          <div className="mx-auto grid h-28 w-28 place-items-center rounded-full" style={{ background: `conic-gradient(#1E7A48 ${(right / marks.length) * 360}deg, #b3261e 0)` }} role="img" aria-label={`${right} of ${marks.length} correct`}>
+            <span className="grid h-20 w-20 place-items-center rounded-full bg-white text-[24px] font-bold text-indigo">{right}/{marks.length}</span>
+          </div>
+          <h2 className="text-[20px] font-bold text-indigo">Correct {right} of {marks.length}. Wrong or missed {marks.length - right}.</h2>
+          <p className="flex flex-wrap gap-2 text-[22px]" lang={speak}>
+            {marks.map((m, i) => m.status === "correct" || m.status === "selfCorrected"
+              ? <span key={i} className="font-semibold text-leaf">✓ {m.word}</span>
+              : <button key={i} type="button" className="tap font-semibold text-redpen underline decoration-dotted" onClick={() => void say(m.word, speak)}>✗ {m.word}{m.heard ? ` (heard: ${m.heard})` : " (missed)"} 🔊</button>)}
+          </p>
+        </section>
+      ) : null}
       <section className="grid gap-1">
         <h2 className="text-[18px] font-semibold">Saved today ({takes.length})</h2>
         <ul className="grid gap-1 text-[16px]">

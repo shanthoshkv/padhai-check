@@ -123,6 +123,8 @@ export interface Attempt {
   levelAssigned: Level;
   alignment: AlignedToken[];
   practiceWord: string;
+  /** Teacher remark on a typed-in result. */
+  note?: string;
   demo?: string;
   audioId?: string;
   source?: "check" | "practice";

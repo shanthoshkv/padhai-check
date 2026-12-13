@@ -14,6 +14,7 @@ import { go } from "../router";
 import { latestCheck } from "../storage";
 import { useStore } from "../store";
 import speakPack from "../strings/speak";
+import { PdfReport } from "./PdfReport";
 
 addStrings(speakPack);
 import { DIAGNOSIS_NAME, LEVEL_NAME } from "../types";
@@ -167,6 +168,7 @@ function VoiceNotes({ student }: { student: StudentT }) {
 export function Student({ id }: { id: string }) {
   const { db, update } = useStore();
   const { t } = useT();
+  const [pdf, setPdf] = useState(false);
   const student = db.students.find((item) => item.id === id);
   if (!student) return null;
   const attempts = db.attempts
@@ -214,7 +216,7 @@ export function Student({ id }: { id: string }) {
         <BigButton tone="paper" onClick={() => go(`#/practice/${student.id}`)}>
           {t("Practise")}
         </BigButton>
-        {latest ? (
+        {latest && latest.passageId !== "manual" ? (
           <BigButton tone="paper" onClick={() => go(`#/result/${latest.id}`)}>
             {t("Latest teacher card")}
           </BigButton>
@@ -222,7 +224,7 @@ export function Student({ id }: { id: string }) {
         {checks.length ? (
           <section>
             <h2 className="text-[22px] font-bold">{t("Progress")}</h2>
-            <ProgressChart points={checks.map((a) => ({ at: a.at, wcpm: a.wcpm, label: t(LEVEL_NAME[a.levelAssigned]) }))} target={nipunTarget(db.meta?.grade)} />
+            <ProgressChart points={checks.map((a) => ({ at: a.at, wcpm: a.wcpm, label: t(LEVEL_NAME[a.levelAssigned]) }))} target={nipunTarget(db.meta?.grade)} average={(() => { const v = db.students.map((s) => latestCheck(db, s.id)?.wcpm).filter((w): w is number => w !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : undefined; })()} />
             <div className="mt-2 grid gap-2">
               <BigButton tone="paper" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${student.name.split(" ")[0]}'s reading progress: ${shareLink()}`)}`, "_blank")}>
                 {t("Share with parent (WhatsApp)")}
@@ -273,7 +275,7 @@ export function Student({ id }: { id: string }) {
                 <span className="gutter">
                   <Mark kind={attempt.unclear ? "no" : "ok"} />
                 </span>
-                <button type="button" className="tap w-full py-1 text-left" onClick={() => go(`#/result/${attempt.id}`)}>
+                <button type="button" className="tap w-full py-1 text-left" disabled={attempt.passageId === "manual"} onClick={() => go(`#/result/${attempt.id}`)}>
                   <span className="block text-[18px] font-semibold">
                     {attempt.source === "practice" ? t("Practice · ") : ""}
                     {new Date(attempt.at).toLocaleDateString()} · {attempt.unclear ? t("Unclear audio") : `${Math.round(attempt.wcpm)} WCPM`}
@@ -297,6 +299,10 @@ export function Student({ id }: { id: string }) {
           </section>
         ) : null}
         <BigButton tone="paper" onClick={() => go(`#/prep?student=${student.id}`)}>{t("Exam practice")}</BigButton>
+        <div className="no-print">
+          <BigButton tone="paper" onClick={() => setPdf(true)}>Print report for parent meeting</BigButton>
+          {pdf ? <PdfReport db={db} what={{ kind: "student", id: student.id }} onDone={() => setPdf(false)} /> : null}
+        </div>
         <Passport checks={checks} grade={db.meta?.grade} name={student.name.split(" ")[0]} mastered={mastered} />
         <VoiceNotes student={student} />
       </div>

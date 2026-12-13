@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bulkFirst, bulkHash, bulkNext, bulkProgress } from "./bulk";
 import { commandLabel, commandRoute } from "./dispatch";
-import { placeLabels } from "../chart";
+import { labelled, placeLabels } from "../chart";
 import type { Student } from "../types";
 
 const S = ["a", "b", "c", "d"].map((id) => ({ id, name: id.toUpperCase(), aliases: [], lang: "en", problemSounds: [] }) as unknown as Student);
@@ -38,4 +38,9 @@ describe("placeLabels", () => {
     const [r] = placeLabels([{ x: 5, y: 100, text: "40 Story" }], { x: 0, y: 20, text: "Target 60" }, box);
     expect(r.anchor).toBe("start");
   });
+});
+
+it("thins chart labels but keeps first and last", () => {
+  expect(labelled(3)).toEqual([0, 1, 2]);
+  expect(labelled(20)).toEqual([0, 6, 13, 19]);
 });
