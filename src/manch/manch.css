@@ -1,0 +1,151 @@
+.manch {
+  --m-bg: #071422;
+  --m-ink: #f6f1e7;
+  --m-muted: #c9c2b2;
+  --m-accent: #e7a23a;
+  --m-card: #102033;
+  --m-line: rgba(231, 162, 58, 0.45);
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: auto;
+  background:
+    radial-gradient(ellipse 70% 36% at 50% 12%, rgba(231, 162, 58, 0.32), transparent 62%),
+    var(--m-bg);
+  color: var(--m-ink);
+}
+
+.manch * { box-sizing: border-box; }
+
+.manch .m-wrap {
+  width: min(100%, 880px);
+  margin: 0 auto;
+  padding: 16px 16px 32px;
+}
+
+.manch h1, .manch h2, .manch p { overflow-wrap: anywhere; }
+
+.manch .m-kicker {
+  color: var(--m-accent);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 13px;
+}
+
+.manch .m-card {
+  background: var(--m-card);
+  border: 1px solid var(--m-line);
+  border-radius: 16px;
+  padding: 14px;
+}
+
+.manch .m-btn, .manch .m-ghost, .manch .m-link {
+  font: inherit;
+  cursor: pointer;
+}
+
+.manch .m-btn, .manch .m-ghost {
+  min-height: 48px;
+  width: 100%;
+  border-radius: 999px;
+  font-weight: 700;
+  padding: 10px 16px;
+}
+
+.manch .m-btn {
+  background: var(--m-accent);
+  color: #1a1206;
+  border: 0;
+}
+
+.manch .m-ghost {
+  background: transparent;
+  color: var(--m-accent);
+  border: 1.5px solid var(--m-accent);
+}
+
+.manch .m-link {
+  background: none;
+  border: 0;
+  color: var(--m-accent);
+  font-weight: 700;
+  text-align: left;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.manch .m-grid, .manch .m-home { display: grid; gap: 10px; }
+
+.manch .m-mic {
+  width: 112px;
+  height: 112px;
+  border: 0;
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 38%, #ffe3ad, var(--m-accent) 46%, #8a5a12 82%);
+  color: #1a1206;
+  font-weight: 800;
+  box-shadow: 0 0 42px rgba(231, 162, 58, 0.55);
+}
+
+.manch .m-stage { position: relative; width: 148px; height: 148px; margin: 8px auto; }
+
+.manch .m-ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+
+.manch .m-mic-abs { position: absolute; left: 18px; top: 18px; }
+
+.manch .m-pop { animation: manch-pop 700ms ease; }
+
+@keyframes manch-pop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .manch .m-pop { animation: none; }
+}
+
+.manch .m-muted { color: var(--m-muted); }
+
+.manch .m-row { display: flex; justify-content: space-between; gap: 12px; }
+
+.manch textarea.m-type, .manch input.m-type, .manch select.m-type {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--m-line);
+  background: #0c1828;
+  color: var(--m-ink);
+  padding: 10px;
+  font: inherit;
+}
+
+.manch .m-script {
+  max-height: 42vh;
+  overflow: auto;
+  font-size: 28px;
+  line-height: 1.45;
+}
+
+@media (min-width: 900px) {
+  .manch .m-script { font-size: 40px; }
+  .manch .m-home { grid-template-columns: 1fr 1fr; }
+}
+
+.manch .now { color: var(--m-accent); }
+
+.manch .manch-print { overflow-x: auto; max-width: 100%; }
+
+@media print {
+  .manch-printing * { visibility: hidden !important; }
+  .manch-printing .manch-print, .manch-printing .manch-print * { visibility: visible !important; }
+  .manch-printing .manch-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #fff !important;
+    color: #000 !important;
+    padding: 12mm;
+  }
+}

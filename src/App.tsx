@@ -33,6 +33,7 @@ const Listen = lazy(() => import("./screens/Listen").then((m) => ({ default: m.L
 const Mats = lazy(() => import("./screens/Mats").then((m) => ({ default: m.Mats })));
 const News = lazy(() => import("./screens/News").then((m) => ({ default: m.News })));
 const Friday = lazy(() => import("./screens/Friday").then((m) => ({ default: m.Friday })));
+const Manch = lazy(() => import("./manch/Manch").then((m) => ({ default: m.Manch })));
 
 /** Office screens are used on a laptop or tablet, so they get a wide page and no phone nav. */
 const WIDE: Route["name"][] = ["school", "district", "curriculum", "benchmark", "india", "mela"];
@@ -61,7 +62,7 @@ export function App() {
   const [hub, setHub] = useState<null | "teacher" | "child" | "school">(null);
   const wide = WIDE.includes(route.name);
   const hideNav =
-    wide || route.name === "launch" || route.name === "test" || route.name === "home" || route.name === "homeStudent" || route.name === "parent" || route.name === "self" || route.name === "numeracy" || route.name === "speak" || childPractice;
+    wide || route.name === "launch" || route.name === "test" || route.name === "home" || route.name === "homeStudent" || route.name === "parent" || route.name === "self" || route.name === "numeracy" || route.name === "speak" || route.name === "manch" || childPractice;
 
   let screen = <Launch />;
   if (route.name === "class") screen = <Dashboard />;
@@ -90,6 +91,7 @@ export function App() {
   else if (route.name === "mats") screen = <Mats />;
   else if (route.name === "news") screen = <News />;
   else if (route.name === "friday") screen = <Friday />;
+  else if (route.name === "manch") screen = <Manch rest={route.rest} />;
 
   return (
     <div className="min-h-screen bg-paper text-ink" lang={lang}>

@@ -5,7 +5,7 @@ import { indianEngineConfigured } from "../speech/stt";
 import { useStore } from "../store";
 import { useT } from "../i18n";
 import type { ClassMeta, Lang } from "../types";
-import { BigButton, IconBook, IconHare, IconHouse, LangSwitch } from "../ui";
+import { BigButton, IconBook, IconHare, IconHouse, IconMic, LangSwitch } from "../ui";
 
 const CLASS_KEY = "padhai-class-set";
 
@@ -63,6 +63,7 @@ export function Launch() {
         <RoleCard testId="launch-role-teacher" icon={<IconBook />} title={t("Teacher")} line={t("Check reading. See who needs help.")} on={role === "teacher"} onClick={openTeacher} />
         <RoleCard testId="launch-role-child" icon={<IconHouse />} title={t("Child and parent")} line={t("Read, speak and practise at home.")} on={role === "child"} onClick={() => setRole("child")} />
         <RoleCard testId="launch-role-school" icon={<IconHare />} title={t("School and district")} line={t("Compare classes and schools.")} on={role === "school"} onClick={() => setRole("school")} />
+        <RoleCard testId="launch-manch" icon={<IconMic />} title={manchCardTitle(db.uiLang)} line={manchCardLine(db.uiLang)} on={false} onClick={() => go("#/manch")} />
       </div>
       {role === "teacher" && editing ? (
         <form className="mt-2 grid gap-2" data-testid="class-setup" onSubmit={(event) => { event.preventDefault(); localStorage.setItem(CLASS_KEY, "1"); setEditing(false); }}>
@@ -132,6 +133,18 @@ export function Launch() {
       </details>
     </main>
   );
+}
+
+function manchCardTitle(lang?: string) {
+  if (lang === "hi") return "प्रो की तरह बोलें: कक्षा 11 और ऊपर";
+  if (lang === "kn") return "ಪ್ರೊನಂತೆ ಮಾತನಾಡಿ: ತರಗತಿ 11 ಮತ್ತು ಮೇಲೆ";
+  return "Speak like a pro: Class 11 and up";
+}
+
+function manchCardLine(lang?: string) {
+  if (lang === "hi") return "साक्षात्कार, पिच और मंच.";
+  if (lang === "kn") return "ಸಂದರ್ಶನ, ಪಿಚ್ ಮತ್ತು ವೇದಿಕೆ.";
+  return "Interviews, pitches and the stage.";
 }
 
 function RoleCard({ testId, icon, title, line, on, onClick }: { testId: string; icon: ReactNode; title: string; line: string; on: boolean; onClick: () => void }) {

@@ -203,6 +203,8 @@ export interface DB {
   speakLog?: SpeakTurn[];
   speakConsent?: boolean;
   speakStreak?: { day: string; n: number };
+  /** Older-student speaking practice. Optional so a save from before Manch still loads. */
+  manch?: ManchState;
 }
 
 /** Screen language. English is the default. Hindi and Kannada ship in the main dictionary. The other codes load src/locales/<code>.json. */
@@ -226,6 +228,101 @@ export interface SpeakTurn {
   pitchRange: number;
   targets: number;
   ideas: number;
+}
+
+export type ManchStage = "class11" | "undergrad" | "fresher";
+export type ManchGoal = "job" | "admission" | "civil" | "pitch" | "debate" | "seminar";
+export type ManchSpeak = "en" | "hi";
+
+export interface ManchProfile {
+  stage: ManchStage;
+  goal: ManchGoal;
+  lang: ManchSpeak;
+  /** Undefined until the first recording consent screen. */
+  consent?: boolean;
+}
+
+export interface ManchRep {
+  id: string;
+  drill: string;
+  at: string;
+  room: string;
+  talkSec: number;
+  limitSec: number;
+  wpm: number;
+  fillersPerMin: number;
+  hedgesPerMin: number;
+  upspeak: number;
+  deliberate: number;
+  deadAir: number;
+  signposts: number;
+  strongStart: boolean;
+  timeOk: boolean;
+  beforeBell: boolean;
+  trailingOff: boolean;
+  pauseHit: number;
+  good: boolean;
+  clipId?: string;
+  /** Recognised words, kept for the debrief. Never placed on a share card. */
+  transcript: string;
+}
+
+export interface ManchAnswer {
+  qid: string;
+  prompt: string;
+  talkSec: number;
+  limitSec: number;
+  fillers: number;
+  fillersPerMin: number;
+  wpm: number;
+  signposts: number;
+  strongStart: boolean;
+  timeOk: boolean;
+  upspeak: number;
+  keysHit: number;
+  keyCount: number;
+  clipId?: string;
+  restartSec?: number;
+}
+
+export interface ManchSession {
+  id: string;
+  room: string;
+  at: string;
+  pressure: boolean;
+  answers: ManchAnswer[];
+  win: string;
+  fix: string;
+}
+
+export interface ManchMentor {
+  id: string;
+  repId: string;
+  clarity: number;
+  structure: number;
+  presence: number;
+  answer: number;
+  note: string;
+  at: string;
+}
+
+export interface ManchVideo {
+  id: string;
+  at: string;
+  lookedUp: boolean;
+  hands: boolean;
+  smiled: boolean;
+}
+
+export interface ManchState {
+  profile?: ManchProfile;
+  reps: ManchRep[];
+  sessions: ManchSession[];
+  mentors: ManchMentor[];
+  streak?: { day: string; n: number };
+  videos?: ManchVideo[];
+  cameraOn?: boolean;
+  cameraConsent?: boolean;
 }
 
 export const LEVELS: Level[] = ["letters", "words", "sentences", "paragraph", "story"];

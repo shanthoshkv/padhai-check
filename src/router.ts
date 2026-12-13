@@ -26,7 +26,8 @@ export type Route =
   | { name: "mats" }
   | { name: "news" }
   | { name: "friday" }
-  | { name: "tour" };
+  | { name: "tour" }
+  | { name: "manch"; rest: string };
 
 export function parseHash(hash: string): Route {
   const [path] = (hash || "#/").replace(/^#/, "").split("?");
@@ -58,6 +59,7 @@ export function parseHash(hash: string): Route {
   if (parts[0] === "news") return { name: "news" };
   if (parts[0] === "friday") return { name: "friday" };
   if (parts[0] === "tour") return { name: "tour" };
+  if (parts[0] === "manch") return { name: "manch", rest: parts.slice(1).join("/") };
   return { name: "launch" };
 }
 

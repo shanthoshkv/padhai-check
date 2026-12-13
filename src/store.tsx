@@ -39,7 +39,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           setTimeout(() => { if (!localStorage.getItem(STORAGE_KEY)) saveDB(built); }, 1500);
         }
         setDb((prev) => {
-          const base = prev.students.length > 0 ? prev : { ...built!, meta: prev.meta ? { ...built!.meta, ...prev.meta } : built!.meta, uiLang: prev.uiLang, demoMode: prev.demoMode };
+          const base = prev.students.length > 0 ? prev : { ...built!, meta: prev.meta ? { ...built!.meta, ...prev.meta } : built!.meta, uiLang: prev.uiLang, demoMode: prev.demoMode, manch: prev.manch };
           stub.current = false;
           return seed.withGraded(base, GRADED);
         });
@@ -59,7 +59,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (loaded.students.length > 0) current = loaded;
           else {
             const seeded = seed.buildSeed();
-            current = { ...seeded, meta: current.meta ? { ...seeded.meta, ...current.meta } : seeded.meta, uiLang: current.uiLang, demoMode: current.demoMode };
+            current = { ...seeded, meta: current.meta ? { ...seeded.meta, ...current.meta } : seeded.meta, uiLang: current.uiLang, demoMode: current.demoMode, manch: current.manch };
             holdSeed(current);
           }
         }
