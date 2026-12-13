@@ -36,6 +36,7 @@ Everything runs in the browser. There is no server and no API key, and the class
 - **Numeracy:** spoken number questions, scored from what the child says.
 - **Speak (beta):** picture talk, retell, show and tell, role play, one minute, and a debate card. One praise and one tip. Grades 1–3 see no numbers.
 - **Recordings:** kept on this device only after a yes. The first clip and the latest three stay. Delete clears them.
+- **Daily speak:** one prompt a day, a streak that resets quietly after a missed day, home-language sentences to repeat in English, and turn-taking on one phone.
 
 **Head teacher, district, state**
 - **School roll-up:** classes in one school, with a UDISE+ style school code.

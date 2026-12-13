@@ -34,4 +34,13 @@ export default {
   "Delete my recordings": { hi: "मेरी आवाज़ मिटाएँ", kn: "ನನ್ನ ಧ್ವನಿ ಅಳಿಸಿ" },
   "Then": { hi: "पहले", kn: "ಮೊದಲು" },
   "Now": { hi: "अब", kn: "ಈಗ" },
+  "Today's turn": { hi: "आज की बारी", kn: "ಇಂದಿನ ಸರದಿ" },
+  "English sentences": { hi: "अंग्रेज़ी वाक्य", kn: "ಇಂಗ್ಲಿಷ್ ವಾಕ್ಯ" },
+  "Listen and tap": { hi: "सुनकर दबाएँ", kn: "ಕೇಳಿ ಒತ್ತಿ" },
+  "Say this": { hi: "यह बोलिए", kn: "ಇದನ್ನು ಹೇಳಿ" },
+  "Hear English": { hi: "अंग्रेज़ी सुनें", kn: "ಇಂಗ್ಲಿಷ್ ಕೇಳಿ" },
+  "Next sentence": { hi: "अगला वाक्य", kn: "ಮುಂದಿನ ವಾಕ್ಯ" },
+  "{name}'s turn": { hi: "{name} की बारी", kn: "{name} ಸರದಿ" },
+  "Next child": { hi: "अगला बच्चा", kn: "ಮುಂದಿನ ಮಗು" },
+  "Speaking practice": { hi: "बोलने का अभ्यास", kn: "ಮಾತಿನ ಅಭ್ಯಾಸ" },
 } as Record<string, { hi: string; kn: string }>;

@@ -200,6 +200,7 @@ export interface DB {
   /** Speaking measures only. Audio lives in IndexedDB. */
   speakLog?: SpeakTurn[];
   speakConsent?: boolean;
+  speakStreak?: { day: string; n: number };
 }
 
 export interface SpeakTurn {

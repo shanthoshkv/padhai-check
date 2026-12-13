@@ -1,8 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { HI_EN, KN_EN, LISTEN } from "../content/bridge";
 import { promptsFor, type SpeakKind, type SpeakPrompt } from "../content/speak";
 import { addStrings, useT } from "../i18n";
 import { go } from "../router";
 import { keptClipIds } from "../score/clips";
+import { dayKey, nextStreak, pickIndex } from "../score/habit";
 import { feedback, measureSpeaking, type SpeakMeasures } from "../score/speaking";
 import { deleteClip, loadClip, saveClip } from "../speech/audioStore";
 import { openEar, type EarFrame } from "../speech/capture";
@@ -60,6 +62,11 @@ export function Speak() {
   const [url, setUrl] = useState("");
   const [measures, setMeasures] = useState<SpeakMeasures | null>(null);
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
+  const [extra, setExtra] = useState<null | "pairs" | "listen">(null);
+  const [pairAt, setPairAt] = useState(0);
+  const [listenAt, setListenAt] = useState(0);
+  const [stepAt, setStepAt] = useState(0);
+  const limitRef = useRef(30);
   const [child, setChild] = useState(db.students[0]?.id ?? "child");
   const stopRef = useRef<(() => void) | null>(null);
   const busy = useRef(false);
@@ -86,6 +93,25 @@ export function Speak() {
     bag.current = { words: [], frames: [] };
   }
 
+  useEffect(() => {
+    const today = dayKey();
+    update((current) => {
+      const prev = current.speakStreak;
+      const n = nextStreak(prev?.day, today, prev?.n ?? 0);
+      if (prev?.day === today && prev.n === n) return current;
+      return { ...current, speakStreak: { day: today, n } };
+    });
+  }, [update]);
+
+  function choose(item: SpeakPrompt, seconds: number) {
+    limitRef.current = seconds;
+    setPrompt(item);
+    resetBag();
+    setTurn(0);
+    setExtra(null);
+    setMode("ready");
+  }
+
   async function begin() {
     if (!prompt || mode === "talk" || busy.current) return;
     busy.current = true;
@@ -93,7 +119,7 @@ export function Speak() {
     const heard = prompt.kind === "role" && line ? line[ui] : prompt.text[ui];
     if (prompt.kind === "role" || turn === 0) await speak(heard, speechLang);
     setMode("talk");
-    setLeft(prompt.sec);
+    setLeft(limitRef.current);
     let ear: Awaited<ReturnType<typeof openEar>> | null = null;
     const words: Word[] = [];
     try {
@@ -118,7 +144,7 @@ export function Speak() {
     let halted = false;
     const timer = window.setInterval(() => {
       setRms(ear?.frames.at(-1)?.rms ?? 0);
-      const remain = prompt.sec - Math.floor((Date.now() - started) / 1000);
+      const remain = limitRef.current - Math.floor((Date.now() - started) / 1000);
       setLeft(Math.max(0, remain));
       if (remain <= 0) halt();
     }, 200);
@@ -169,6 +195,7 @@ export function Speak() {
     stopRef.current = halt;
   }
 
+  const childName = db.students.find((student) => student.id === child)?.name;
   const text = prompt ? prompt.text[ui] : "";
   const appLine = prompt?.lines[turn]?.[ui];
 
@@ -184,11 +211,45 @@ export function Speak() {
             ))}
           </div>
         ) : null}
-        {mode === "pick" ? kinds.map((kind) => (
-          <button key={kind} type="button" className="tap rounded-[10px] border-[1.5px] border-indigo px-3 text-left text-[18px] font-semibold text-indigo" onClick={() => { setPrompt(prompts.find((item) => item.kind === kind) ?? null); resetBag(); setTurn(0); setMode("ready"); }}>
-            {t(LABEL[kind])}
-          </button>
-        )) : null}
+        {mode === "pick" && !extra ? (
+          <>
+            <p className="text-[18px] font-semibold">{childName ? t("{name}'s turn", { name: childName }) : null}{grade > 3 && db.speakStreak ? ` · ${db.speakStreak.n}` : ""}</p>
+            <BigButton onClick={() => { const item = prompts[pickIndex(dayKey(), grade, prompts.length)]; if (item) choose(item, 300); }}>{t("Today's turn")}</BigButton>
+            {db.students.length > 1 ? <button type="button" className="tap self-start text-[16px] font-semibold text-indigo underline" onClick={() => { const i = db.students.findIndex((student) => student.id === child); setChild(db.students[(i + 1) % db.students.length].id); }}>{t("Next child")}</button> : null}
+            <button type="button" className="tap rounded-[10px] border-[1.5px] border-indigo px-3 text-left text-[18px] font-semibold text-indigo" onClick={() => setExtra("pairs")}>{t("English sentences")}</button>
+            <button type="button" className="tap rounded-[10px] border-[1.5px] border-indigo px-3 text-left text-[18px] font-semibold text-indigo" onClick={() => { setListenAt(0); setStepAt(0); setExtra("listen"); void speak(LISTEN[0][ui], ui === "en" ? "en" : ui); }}>{t("Listen and tap")}</button>
+            {kinds.map((kind) => (
+              <button key={kind} type="button" className="tap rounded-[10px] border-[1.5px] border-indigo px-3 text-left text-[18px] font-semibold text-indigo" onClick={() => { const item = prompts.find((row) => row.kind === kind); if (item) choose(item, item.sec); }}>
+                {t(LABEL[kind])}
+              </button>
+            ))}
+          </>
+        ) : null}
+        {extra === "pairs" ? (
+          <PairCard
+            home={(ui === "hi" ? HI_EN : KN_EN)[pairAt % 20].home}
+            onHear={() => void speak((ui === "hi" ? HI_EN : KN_EN)[pairAt % 20].en, "en")}
+            onRepeat={() => choose(pairPrompt((ui === "hi" ? HI_EN : KN_EN)[pairAt % 20].en), 20)}
+            onNext={() => setPairAt(pairAt + 1)}
+          />
+        ) : null}
+        {extra ? <button type="button" className="tap self-start text-[16px] font-semibold text-indigo underline" onClick={() => setExtra(null)}>{t("Back")}</button> : null}
+        {extra === "listen" ? (
+          <div className="grid grid-cols-3 gap-2">
+            {(["sun", "market", "school", "rain", "bus"] as const).map((name) => (
+              <button key={name} type="button" className="tap grid min-h-12 place-items-center rounded-[10px] border-[1.5px] border-indigo" onClick={() => {
+                const item = LISTEN[listenAt % LISTEN.length];
+                if (name !== item.steps[stepAt]) { setStepAt(0); return; }
+                if (stepAt + 1 >= item.steps.length) {
+                  const next = (listenAt + 1) % LISTEN.length;
+                  setListenAt(next);
+                  setStepAt(0);
+                  void speak(LISTEN[next][ui], ui === "en" ? "en" : ui);
+                } else setStepAt(stepAt + 1);
+              }}><Picture name={name} /></button>
+            ))}
+          </div>
+        ) : null}
         {prompt && mode !== "pick" ? (
           <>
             {prompt.picture ? <Picture name={prompt.picture} /> : null}
@@ -247,6 +308,23 @@ export function Speak() {
         }}>{t("Delete my recordings")}</button>
       </div>
     </main>
+  );
+}
+
+function pairPrompt(en: string): SpeakPrompt {
+  return { id: "pair", kind: "show", lo: 1, hi: 10, sec: 20, text: { en, hi: en, kn: en }, keys: [], targets: [], lines: [] };
+}
+
+function PairCard({ home, onHear, onRepeat, onNext }: { home: string; onHear: () => void; onRepeat: () => void; onNext: () => void }) {
+  const { t } = useT();
+  return (
+    <div className="grid gap-2">
+      <p className="text-[18px] font-semibold">{home}</p>
+      <p className="text-[16px]">{t("Say this")}</p>
+      <SpeakerButton onClick={onHear} label="Hear English" />
+      <button type="button" className="tap self-start rounded-[10px] border-[1.5px] border-indigo px-3 text-[16px] font-semibold text-indigo" onClick={onRepeat}>{t("Start talking")}</button>
+      <button type="button" className="tap self-start text-[16px] font-semibold text-indigo underline" onClick={onNext}>{t("Next sentence")}</button>
+    </div>
   );
 }
 

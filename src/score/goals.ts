@@ -2,7 +2,7 @@ import type { Attempt, DB, Student } from "../types";
 import { gradeTarget } from "./aser";
 import { mfsTotal } from "./prosody";
 
-export type PlanKind = "reading" | "echo" | "vocab" | "prep";
+export type PlanKind = "reading" | "echo" | "vocab" | "prep" | "speak";
 
 export interface SessionPlan {
   minutes: number;
@@ -74,11 +74,14 @@ export function weeklyPlan(student: Student, db: DB): SessionPlan[] {
   const expression = !!last?.prosody && mfsTotal(last.prosody) >= 12;
   const words = mastered(db, student.id) >= 200;
   const prep = weakestPrep(db, student.id).ok;
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const spoke = (db.speakLog ?? []).some((row) => row.studentId === student.id && +new Date(row.at) >= weekAgo);
   const dims: { kind: PlanKind; w: number }[] = [
     { kind: "reading", w: !wcpm || !comprehension ? 3 : 0 },
     { kind: "echo", w: expression ? 0 : 2 },
     { kind: "vocab", w: words ? 0 : 2 },
     { kind: "prep", w: prep ? 0 : 1 },
+    { kind: "speak", w: spoke ? 0 : 2 },
   ];
   const ranked = [...dims].sort((a, b) => b.w - a.w || a.kind.localeCompare(b.kind));
   return [0, 1, 2].map((index) => ({ minutes: 10, kind: ranked[index].kind }));

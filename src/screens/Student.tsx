@@ -7,12 +7,15 @@ import { loadClip } from "../speech/audioStore";
 import { canSpeak } from "../speech/tts";
 import type { Attempt, Lang } from "../types";
 import { aserLine, gradeTarget, nipunTarget } from "../score/aser";
+import { addStrings, useT } from "../i18n";
 import { classMedianGrowth, termGrowth, weeklyPlan } from "../score/goals";
 import { parentHash } from "../parentlink";
 import { go } from "../router";
 import { latestCheck } from "../storage";
-import { useT } from "../i18n";
 import { useStore } from "../store";
+import speakPack from "../strings/speak";
+
+addStrings(speakPack);
 import { DIAGNOSIS_NAME, LEVEL_NAME } from "../types";
 import { BigButton, Mark, Top } from "../ui";
 import { passport } from "../score/passport";
@@ -183,7 +186,7 @@ export function Student({ id }: { id: string }) {
   const grew = termGrowth(student, db.attempts);
   const median = classMedianGrowth(db);
   const mastered = (db.cards ?? []).filter((card) => card.studentId === id && card.box >= 5).length;
-  const planLabel: Record<string, string> = { reading: "Read a passage", echo: "Echo a sentence", vocab: "Word practice", prep: "Exam practice" };
+  const planLabel: Record<string, string> = { reading: "Read a passage", echo: "Echo a sentence", vocab: "Word practice", prep: "Exam practice", speak: "Speaking practice" };
   return (
     <main>
       <Top title={student.name} onBack={() => go("#/class")} />

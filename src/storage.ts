@@ -59,6 +59,7 @@ export function loadDB(): DB {
           prepLog: parsed.prepLog ?? [],
           speakLog: parsed.speakLog ?? [],
           speakConsent: parsed.speakConsent,
+          speakStreak: parsed.speakStreak,
           meta: validMeta(parsed.meta) ?? parsed.meta,
         });
       }
@@ -166,6 +167,7 @@ export function exportClass(db: DB): string {
       prepLog: db.prepLog ?? [],
       speakLog: db.speakLog ?? [],
       speakConsent: db.speakConsent,
+      speakStreak: db.speakStreak,
     },
     null,
     2,
