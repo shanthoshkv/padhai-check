@@ -1,4 +1,5 @@
 import { parentStats } from "./copy";
+import { REGIONAL_MAIN, REGIONAL_PRACTICE } from "./regional";
 import { APP_SPEC, genClass, genStudents, type ClassSpec } from "./synth";
 import type { ClassMeta, DB, Lang, Level, Passage, Student } from "./types";
 
@@ -104,6 +105,7 @@ export function buildPassages(): Passage[] {
         { prompt: "What did they pour?", keywords: ["water"] },
       ],
     ),
+    ...REGIONAL_MAIN.map(([l, lv, t, x, qs]) => passage(l, lv, t, x, qs)),
   ];
 
   const practice: Passage[] = [
@@ -134,9 +136,10 @@ export function buildPassages(): Passage[] {
     passage("en", "sentences", "rain", "Father came home in the rain.", [
       { prompt: "Who came home?", keywords: ["Father", "father"] },
     ], { practice: true }),
+    ...REGIONAL_PRACTICE.map(([l, lv, t, x, qs]) => passage(l, lv, t, x, qs, { practice: true })),
   ];
   const grade: Record<Level, number> = { letters: 1, words: 1, sentences: 2, paragraph: 3, story: 4 };
-  const sounds: Record<string, string[]> = { kn: ["ಶ", "ಕ್ಷ", "ಬ"], hi: ["श", "क"], en: ["sh", "th"] };
+  const sounds: Record<string, string[]> = { kn: ["ಶ", "ಕ್ಷ", "ಬ"], hi: ["श", "क"], en: ["sh", "th"], ta: ["ழ", "ற", "ள"], te: ["శ", "క్ష", "బ"], mr: ["ळ", "श", "क"] };
   const tagged = main.map((item) => ({ ...item, grade: grade[item.level], chapter: `Unit ${grade[item.level]}`, sounds: sounds[item.lang] }));
   return [...tagged, ...practice];
 }

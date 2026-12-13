@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { go } from "../router";
+import { go, queryOf } from "../router";
 import { classCsv, demoDistrict, parseSchoolFile, rollup, type SchoolFile } from "../score/school";
 import { NAS_COMPARE, SAMPLE_UDISE, reporting, vskExport } from "../score/gov";
 import { ASER_LEVELS, nipunTarget } from "../score/aser";
@@ -13,7 +13,7 @@ import { AserBar, download } from "./School";
 
 export function District() {
   const { t } = useT();
-  const [schools, setSchools] = useState<SchoolFile[]>([]);
+  const [schools, setSchools] = useState<SchoolFile[]>(() => (queryOf(location.hash).get("demo") === "1" ? demoDistrict() : []));
   const [msg, setMsg] = useState("");
   const [sel, setSel] = useState<{ school: string; cls: string } | null>(null);
 

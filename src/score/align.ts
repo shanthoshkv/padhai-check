@@ -7,7 +7,7 @@ export const pairKey = (heard: string, want: string) => `${fold(heard)}>${fold(w
 
 export function tokenizePassage(text: string): PassageToken[] {
   const tokens: PassageToken[] = [];
-  const re = /[\p{L}\p{M}\p{N}]+|[.,?!।]/gu;
+  const re = /[\p{L}\p{M}\p{N}\u200c\u200d]+|[.,?!।]/gu;
   let pending: PassageToken | null = null;
   for (const match of text.matchAll(re)) {
     const piece = match[0];

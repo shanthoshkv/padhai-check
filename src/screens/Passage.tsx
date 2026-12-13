@@ -2,16 +2,13 @@ import { useState } from "react";
 import { go, queryOf } from "../router";
 import { tagSounds } from "../score/notes";
 import { addPassage, addVariant } from "../storage";
+import { READ_LANGS } from "../langs";
 import { useStore } from "../store";
 import type { Lang, Level } from "../types";
 import { LEVELS, LEVEL_NAME } from "../types";
 import { BigButton, Top, WisprField } from "../ui";
 
-const LANGS: { id: Lang; label: string }[] = [
-  { id: "kn", label: "ಕನ್ನಡ" },
-  { id: "hi", label: "हिन्दी" },
-  { id: "en", label: "English" },
-];
+const LANGS = READ_LANGS;
 
 export function PassageScreen() {
   const { db, update } = useStore();

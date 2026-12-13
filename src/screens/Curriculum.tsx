@@ -2,16 +2,13 @@ import { useState } from "react";
 import { go } from "../router";
 import { deepLink, dikshaLink, suggestNext } from "../score/curriculum";
 import { useT } from "../i18n";
+import { READ_LANGS } from "../langs";
 import { useStore } from "../store";
 import type { Lang, Passage } from "../types";
 import { LEVELS, LEVEL_NAME } from "../types";
 import { Top } from "../ui";
 
-const LANGS: { id: Lang; label: string }[] = [
-  { id: "kn", label: "ಕನ್ನಡ" },
-  { id: "hi", label: "हिन्दी" },
-  { id: "en", label: "English" },
-];
+const LANGS = READ_LANGS;
 const GRADES = [1, 2, 3, 4, 5];
 
 export function DikshaLinks({ p }: { p: Passage }) {

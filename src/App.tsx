@@ -11,6 +11,7 @@ import { Student } from "./screens/Student";
 import { TeacherCard } from "./screens/TeacherCard";
 import { useT } from "./i18n";
 import { StatusBadge } from "./status";
+import { Tour } from "./tour";
 import { IconBook, IconHare, IconHouse } from "./ui";
 
 // Office/secondary screens load on demand; Launch, Dashboard and Assess stay eager for offline-first teacher flow.
@@ -78,6 +79,7 @@ export function App() {
   return (
     <div className="min-h-screen bg-paper text-ink" lang={lang}>
       <StatusBadge />
+      <Tour route={route} />
       <div key={generation} className={`mx-auto min-h-screen w-full border-x border-rule notebook ${hideNav ? "" : "pb-24"}`}>
         <Suspense fallback={<p className="p-6 text-[18px]">…</p>}>{screen}</Suspense>
       </div>

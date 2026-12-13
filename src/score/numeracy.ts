@@ -29,7 +29,11 @@ const KN: Record<string, number> = {
   ...list("ondu eradu mooru naalku aidu aaru elu entu ombattu hattu", 1),
   ಇಪ್ಪತ್ತು: 20, ಮೂವತ್ತು: 30, ನಲವತ್ತು: 40, ಐವತ್ತು: 50, ಅರವತ್ತು: 60, ಎಪ್ಪತ್ತು: 70, ಎಂಬತ್ತು: 80, ತೊಂಬತ್ತು: 90, ನೂರು: 100, noru: 100,
 };
-const TABLE: Record<Lang, Record<string, number>> = { en: EN, hi: HI, kn: KN };
+// ponytail: Tamil/Telugu/Marathi 1-10 and 100 only (Marathi also borrows Hindi, same script); extend from ASR logs.
+const TA: Record<string, number> = { ...list("ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது பத்து", 1), நூறு: 100 };
+const TE: Record<string, number> = { ...list("ఒకటి రెండు మూడు నాలుగు ఐదు ఆరు ఏడు ఎనిమిది తొమ్మిది పది", 1), వంద: 100 };
+const MR: Record<string, number> = { ...HI, ...list("एक दोन तीन चार पाच सहा सात आठ नऊ दहा", 1), शंभर: 100 };
+const TABLE: Record<Lang, Record<string, number>> = { en: EN, hi: HI, kn: KN, ta: TA, te: TE, mr: MR };
 
 const digits = (s: string) =>
   s.replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 0x966)).replace(/[೦-೯]/g, (c) => String(c.charCodeAt(0) - 0xce6));

@@ -405,8 +405,12 @@ for (const extra of Object.values(import.meta.glob<Record<string, { hi: string; 
 const fill = (s: string, v?: Record<string, string | number>) =>
   v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s;
 
+/** Languages the app chrome is translated into. Reading languages (ta/te/mr too) are wider: see READ_LANGS. */
+export type UiLang = "en" | "hi" | "kn";
+
 export function translate(lang: Lang, en: string, v?: Record<string, string | number>): string {
-  return fill(lang === "en" ? en : (D[en]?.[lang] ?? en), v);
+  // ta/te/mr have no UI dictionary: chrome stays English, child-facing lines come from copy.ts.
+  return fill(lang === "en" || lang === "ta" || lang === "te" || lang === "mr" ? en : (D[en]?.[lang] ?? en), v);
 }
 
 export type T = (en: string, v?: Record<string, string | number>) => string;
@@ -416,7 +420,7 @@ export function useT(): { t: T; lang: Lang } {
   return { t: (en, v) => translate(lang, en, v), lang };
 }
 
-export const UI_LANGS: { id: Lang; label: string }[] = [
+export const UI_LANGS: { id: UiLang; label: string }[] = [
   { id: "en", label: "English" },
   { id: "hi", label: "हिन्दी" },
   { id: "kn", label: "ಕನ್ನಡ" },

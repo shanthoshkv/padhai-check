@@ -5,7 +5,7 @@ import { useT } from "../i18n";
 import { useStore } from "../store";
 import { latestCheck } from "../storage";
 import { DIAGNOSIS_NAME } from "../types";
-import type { DB } from "../types";
+import type { DB, Lang } from "../types";
 import type { Group } from "../score/groups";
 import { BigButton, Top } from "../ui";
 
@@ -27,7 +27,7 @@ export function sheetContent(db: DB, g: Group) {
   const counts: Record<string, number> = {};
   for (const s of g.students) counts[s.lang] = (counts[s.lang] ?? 0) + 1;
   const lang = (Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] ?? "kn") as PrintGroup["lang"];
-  const L = lang as "kn" | "hi" | "en";
+  const L = lang as Lang;
   const wordsP = g.sound ? generatePractice(g.sound, L, db) : null;
   const sentP = g.sound ? generatePractice(g.sound, L, db, "sentences") : null;
   const words = wordsP && wordsP.level === "words" ? wordsP.text.split(/[\s,.]+/).filter(Boolean) : [];

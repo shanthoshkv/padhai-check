@@ -36,6 +36,24 @@ const KN_CONS: Record<string, string> = {
   ಶ: "sh", ಷ: "sh", ಸ: "s", ಹ: "h",
 };
 
+// Tamil and Telugu merge into the Kannada-named tables (disjoint code points), so romanize() handles all scripts.
+Object.assign(
+  KN_VOWELS,
+  { அ: "a", ஆ: "a", இ: "i", ஈ: "i", உ: "u", ஊ: "u", எ: "e", ஏ: "e", ஐ: "ai", ஒ: "o", ஓ: "o", ஔ: "au" },
+  { అ: "a", ఆ: "a", ఇ: "i", ఈ: "i", ఉ: "u", ఊ: "u", ఋ: "ri", ఎ: "e", ఏ: "e", ఐ: "ai", ఒ: "o", ఓ: "o", ఔ: "au" },
+);
+Object.assign(
+  KN_SIGNS,
+  { "ா": "a", "ி": "i", "ீ": "i", "ு": "u", "ூ": "u", "ெ": "e", "ே": "e", "ை": "ai", "ொ": "o", "ோ": "o", "ௌ": "au" },
+  { "ా": "a", "ి": "i", "ీ": "i", "ు": "u", "ూ": "u", "ృ": "ri", "ె": "e", "ే": "e", "ై": "ai", "ొ": "o", "ో": "o", "ౌ": "au", "ం": "n", "ః": "h" },
+);
+Object.assign(
+  KN_CONS,
+  { க: "k", ங: "ng", ச: "ch", ஜ: "j", ஞ: "ny", ட: "t", ண: "n", த: "t", ந: "n", ப: "p", ம: "m", ய: "y", ர: "r", ல: "l", வ: "v", ழ: "l", ள: "l", ற: "r", ன: "n", ஷ: "sh", ஸ: "s", ஹ: "h" },
+  { క: "k", ఖ: "kh", గ: "g", ఘ: "gh", ఙ: "ng", చ: "ch", ఛ: "chh", జ: "j", ఝ: "jh", ఞ: "ny", ట: "t", ఠ: "th", డ: "d", ఢ: "dh", ణ: "n", త: "t", థ: "th", ద: "d", ధ: "dh", న: "n", ప: "p", ఫ: "ph", బ: "b", భ: "bh", మ: "m", య: "y", ర: "r", ల: "l", వ: "v", ళ: "l", శ: "sh", ష: "sh", స: "s", హ: "h", ఱ: "r" },
+);
+const VIRAMAS = ["्", "್", "\u0bcd", "\u0c4d"];
+
 const DEV_DIGITS = "०१२३४५६७८९";
 const KN_DIGITS = "೦೧೨೩೪೫೬೭೮೯";
 
@@ -63,7 +81,7 @@ export function romanize(input: string): string {
     const cons = DEV_CONS[char] ?? KN_CONS[char];
     if (cons) {
       const next = chars[i + 1];
-      if (next === "्" || next === "್") {
+      if (next && VIRAMAS.includes(next)) {
         out += cons;
         i += 1;
         continue;
@@ -203,7 +221,7 @@ export function parseCommand(raw: string, students: Student[]): ParsedCommand {
 }
 
 const ADD_WORDS = new Set(["add", "adda", "join", "new", "sere", "serisi", "jodo", "joda"]);
-const LANG_WORDS = new Set(["kannada", "kanada", "hindi", "hind", "english", "angrezi", "angrez"]);
+const LANG_WORDS = new Set(["kannada", "kanada", "hindi", "hind", "english", "angrezi", "angrez", "tamil", "telugu", "marathi"]);
 
 export function parseAddStudent(raw: string): { name: string; lang: Lang } | null {
   const tokens = commandTokens(raw);
@@ -212,6 +230,9 @@ export function parseAddStudent(raw: string): { name: string; lang: Lang } | nul
   if (!adding) return null;
   let lang: Lang = "kn";
   if (romans.some((roman) => roman.startsWith("hind")) || raw.includes("हिंद")) lang = "hi";
+  if (romans.some((roman) => roman.startsWith("tamil") || roman.startsWith("tamizh"))) lang = "ta";
+  if (romans.some((roman) => roman.startsWith("telug"))) lang = "te";
+  if (romans.some((roman) => roman.startsWith("marat"))) lang = "mr";
   if (romans.some((roman) => roman.startsWith("eng") || roman.startsWith("angrez"))) lang = "en";
   if (romans.some((roman) => roman.startsWith("kannada") || roman.startsWith("kanada")) || raw.includes("ಕನ್ನಡ")) lang = "kn";
   const name = tokens

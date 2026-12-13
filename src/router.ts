@@ -19,7 +19,8 @@ export type Route =
   | { name: "india" }
   | { name: "mela" }
   | { name: "self" }
-  | { name: "numeracy" };
+  | { name: "numeracy" }
+  | { name: "tour" };
 
 export function parseHash(hash: string): Route {
   const [path] = (hash || "#/").replace(/^#/, "").split("?");
@@ -44,6 +45,7 @@ export function parseHash(hash: string): Route {
   if (parts[0] === "mela") return { name: "mela" };
   if (parts[0] === "self") return { name: "self" };
   if (parts[0] === "numeracy") return { name: "numeracy" };
+  if (parts[0] === "tour") return { name: "tour" };
   return { name: "launch" };
 }
 

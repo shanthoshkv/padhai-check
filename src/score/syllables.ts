@@ -1,6 +1,7 @@
 import type { Lang } from "../types";
 
-const VIRAMA = new Set(["್", "्"]);
+// Devanagari (Hindi/Marathi), Kannada, Tamil (pulli), Telugu viramas.
+const VIRAMA = new Set(["्", "್", "\u0bcd", "\u0c4d"]);
 
 function isVowelSign(char: string): boolean {
   const code = char.codePointAt(0) ?? 0;
@@ -10,7 +11,14 @@ function isVowelSign(char: string): boolean {
     (code >= 0x0cbe && code <= 0x0ccc) ||
     (code >= 0x0c80 && code <= 0x0c83) ||
     code === 0x093c ||
-    code === 0x0cbc
+    code === 0x0cbc ||
+    code === 0x0b82 ||
+    (code >= 0x0bbe && code <= 0x0bcc) ||
+    code === 0x0bd7 ||
+    (code >= 0x0c00 && code <= 0x0c03) ||
+    (code >= 0x0c3e && code <= 0x0c4c) ||
+    (code >= 0x0c55 && code <= 0x0c56) ||
+    (code >= 0x0c62 && code <= 0x0c63)
   );
 }
 

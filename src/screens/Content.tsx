@@ -6,16 +6,13 @@ import { listenOnce } from "../speech/stt";
 import { DikshaLinks } from "./Curriculum";
 import { useT } from "../i18n";
 import { STORIES } from "../stories";
+import { READ_LANGS } from "../langs";
 import { useStore } from "../store";
 import type { Lang, Level, Passage, Question } from "../types";
 import { LEVELS, LEVEL_NAME } from "../types";
 import { BigButton, IconMic, Top } from "../ui";
 
-const LANGS: { id: Lang; label: string; speech: string }[] = [
-  { id: "kn", label: "ಕನ್ನಡ", speech: "kn-IN" },
-  { id: "hi", label: "हिन्दी", speech: "hi-IN" },
-  { id: "en", label: "English", speech: "en-IN" },
-];
+const LANGS = READ_LANGS;
 
 const chip = (on: boolean) => `tap rounded-[10px] border-[1.5px] px-3 text-[16px] font-semibold ${on ? "border-indigo bg-indigo text-chalk" : "border-indigo/40"}`;
 const input = "w-full rounded-[10px] border-[1.5px] border-indigo bg-white px-3 py-2 text-[18px] text-ink";

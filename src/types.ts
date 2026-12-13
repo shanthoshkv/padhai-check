@@ -1,4 +1,4 @@
-export type Lang = "kn" | "hi" | "en";
+export type Lang = "kn" | "hi" | "en" | "ta" | "te" | "mr";
 export type Level = "letters" | "words" | "sentences" | "paragraph" | "story";
 export type Diagnosis = "decoding" | "speed" | "phrasing" | "comprehension";
 export type ReadingStyle = "phrase" | "word" | "mixed";
@@ -146,7 +146,7 @@ export interface DB {
   absences: Visit[];
   practices: PracticeRecord[];
   meta?: ClassMeta;
-  uiLang?: Lang;
+  uiLang?: "en" | "hi" | "kn";
 }
 
 export const LEVELS: Level[] = ["letters", "words", "sentences", "paragraph", "story"];

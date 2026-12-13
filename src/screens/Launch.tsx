@@ -18,6 +18,9 @@ export function Launch() {
         <LangSwitch />
       </div>
       <div className="mt-8 grid gap-3">
+        <BigButton testId="launch-tour" tone="marigold" onClick={() => go("#/tour")}>
+          {t("2-minute tour")}
+        </BigButton>
         <BigButton testId="launch-teacher" onClick={() => go("#/class")}>
           <IconBook /> {t("I'm the teacher")}
         </BigButton>

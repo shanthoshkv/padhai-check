@@ -1,4 +1,6 @@
-import type { Lang } from "./types";
+import { aserLine } from "./score/aser";
+import { latestCheck } from "./storage";
+import { LEVEL_NAME, type DB, type Lang } from "./types";
 
 export interface ParentSummary {
   n: string; // first name only
@@ -50,4 +52,22 @@ export function parentTip(practiceWord: string | undefined, problemSounds: strin
   if (practiceWord) return `Read aloud together for 10 minutes. Practise the word "${practiceWord}" until it is easy.`;
   if (problemSounds.length) return `Read aloud together for 10 minutes. Practise the sounds: ${problemSounds.join(", ")}.`;
   return "Read aloud together for 10 minutes every day.";
+}
+
+/** Hash for a student's parent page (shared by the Student share button and the tour); null if no such student. */
+export function parentHash(db: DB, id: string): string | null {
+  const s = db.students.find((x) => x.id === id);
+  if (!s) return null;
+  const checks = db.attempts
+    .filter((a) => a.studentId === id && a.source !== "practice" && !a.unclear)
+    .sort((a, b) => +new Date(a.at) - +new Date(b.at));
+  const latest = latestCheck(db, id);
+  const d = encodeParent({
+    n: s.name.split(" ")[0],
+    l: s.lang,
+    c: checks.slice(-6).map((a) => ({ d: a.at, w: Math.round(a.wcpm), a: Math.round(a.accuracy * 100), v: LEVEL_NAME[a.levelAssigned] })),
+    s: latest ? aserLine(latest.levelAssigned, latest.accuracy, latest.wcpm) : "",
+    t: parentTip(latest?.practiceWord, s.problemSounds),
+  });
+  return `#/parent?d=${d}`;
 }

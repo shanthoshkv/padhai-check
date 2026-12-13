@@ -52,7 +52,7 @@ export default async function handler(req: Request): Promise<Response> {
   const blocked = guard(req);
   if (blocked) return blocked;
   const lang = new URL(req.url).searchParams.get("lang") ?? "en";
-  if (!["kn", "hi", "en"].includes(lang)) return json({ error: "bad lang" }, 400);
+  if (!["kn", "hi", "en", "ta", "te", "mr"].includes(lang)) return json({ error: "bad lang" }, 400);
   try {
     const audio = await req.arrayBuffer();
     if (!audio.byteLength) return json({ error: "no audio" }, 400);

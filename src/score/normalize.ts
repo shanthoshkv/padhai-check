@@ -3,13 +3,15 @@ import type { VariantPair } from "../types";
 const BUILTIN: [string, string][] = [
   ["ಳ", "ಲ"],
   ["ಶ", "ಸ"],
+  ["ళ", "ల"],
+  ["ळ", "ल"],
   ["श", "स"],
 ];
 
-// ZWJ/ZWNJ, visarga (Devanagari/Kannada), nukta (NFKC already splits क़ ज़ फ़ into base+nukta): ASR noise, not a different word.
-const NOISE = /[\u200c\u200d\u0903\u0c83\u093c]/g;
-// Kannada final -u / halant and Hindi final halant: ASR drops or adds them. Keep >=2 chars before so letters like ಕು stay distinct.
-const FINAL = /(?<=\S{2})[\u0cc1\u094d\u0ccd]$/u;
+// ZWJ/ZWNJ, visarga (Devanagari/Kannada/Telugu), nukta (NFKC already splits क़ ज़ फ़ into base+nukta): ASR noise, not a different word.
+const NOISE = /[\u200c\u200d\u0903\u0c83\u0c03\u093c]/g;
+// Kannada/Telugu/Tamil final -u / halant and Hindi final halant: ASR drops or adds them. Keep >=2 chars before so letters like ಕು stay distinct.
+const FINAL = /(?<=\S{2})[\u0cc1\u094d\u0ccd\u0c41\u0c4d\u0bc1]$/u;
 // ponytail: English number words 0-20 only; compounds ("twenty one") stay words.
 const NUMBERS = Object.fromEntries(
   "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"

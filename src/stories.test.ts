@@ -13,8 +13,8 @@ describe("stories", () => {
     }
   });
   it("4 levels per language, unique ids", () => {
-    expect(new Set(STORIES.map((s) => s.id)).size).toBe(12);
-    for (const lang of ["kn", "hi", "en"] as const)
+    expect(new Set(STORIES.map((s) => s.id)).size).toBe(24);
+    for (const lang of ["kn", "hi", "en", "ta", "te", "mr"] as const)
       expect(STORIES.filter((s) => s.lang === lang).map((s) => s.level)).toEqual(["words", "sentences", "paragraph", "story"]);
   });
   it("storyFor maps letters to words", () => {

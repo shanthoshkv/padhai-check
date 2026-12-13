@@ -116,6 +116,7 @@ export function moveLevel(
 const FUNCTION_WORDS = new Set([
   "and", "the", "a", "an", "to", "of", "in", "on", "or", "then", "they", "some", "this", "that", "there", "were",
   "ಮತ್ತು", "ನಂತರ", "ಅಲ್ಲಿ", "ಆಗ", "ಇದು", "ಅವರು",
+  "மற்றும்", "பிறகு", "அங்கே", "இது", "అది", "మరియు", "తర్వాత", "అక్కడ", "ఇది", "आणि", "नंतर", "तिथे", "मग",
   "और", "फिर", "में", "के", "को", "ने", "एक", "वह", "यह", "वहाँ",
 ]);
 
@@ -131,7 +132,7 @@ function practiceWord(alignment: AlignedToken[]): string {
   const hard = alignment.find((token) => /ಕ್ಷ|क्ष/.test(token.word) && token.status !== "unread");
   if (hard) return hard.word;
   const conjunct = alignment.find(
-    (token) => /[್्]/.test(token.word) && !isFunctionWord(token.word) && token.status !== "unread",
+    (token) => /[್्\u0bcd\u0c4d]/.test(token.word) && !isFunctionWord(token.word) && token.status !== "unread",
   );
   if (conjunct) return conjunct.word;
   const content = alignment.find(

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { READ_LANGS, SPEECH_TAG } from "../langs";
 import type { Student as StudentT } from "../types";
 import { ProgressChart } from "../chart";
 import { shareCard } from "../share";
@@ -6,7 +7,7 @@ import { loadClip } from "../speech/audioStore";
 import { canSpeak } from "../speech/tts";
 import type { Attempt, Lang } from "../types";
 import { nipunTarget } from "../score/aser";
-import { encodeParent, parentTip } from "../parentlink";
+import { parentHash } from "../parentlink";
 import { aserLine } from "../score/aser";
 import { go } from "../router";
 import { latestCheck } from "../storage";
@@ -18,7 +19,7 @@ import { passport } from "../score/passport";
 import { parseNote } from "../score/notes";
 import { listenOnce } from "../speech/stt";
 
-const TAG: Record<Lang, string> = { kn: "kn-IN", hi: "hi-IN", en: "en-IN" };
+const TAG = SPEECH_TAG;
 
 function HearProgress({ first, last, text, lang }: { first: Attempt; last: Attempt; text: string; lang: Lang }) {
   const { t } = useT();
@@ -165,7 +166,7 @@ function VoiceNotes({ student }: { student: StudentT }) {
 }
 
 export function Student({ id }: { id: string }) {
-  const { db } = useStore();
+  const { db, update } = useStore();
   const { t } = useT();
   const student = db.students.find((item) => item.id === id);
   if (!student) return null;
@@ -175,17 +176,7 @@ export function Student({ id }: { id: string }) {
   const latest = latestCheck(db, id);
   const practices = db.practices.filter((item) => item.studentId === id);
   const checks = attempts.filter((a) => a.source !== "practice" && !a.unclear).reverse();
-  const shareLink = () => {
-    const tip = parentTip(latest?.practiceWord, student.problemSounds);
-    const d = encodeParent({
-      n: student.name.split(" ")[0],
-      l: student.lang,
-      c: checks.slice(-6).map((a) => ({ d: a.at, w: Math.round(a.wcpm), a: Math.round(a.accuracy * 100), v: LEVEL_NAME[a.levelAssigned] })),
-      s: latest ? aserLine(latest.levelAssigned, latest.accuracy, latest.wcpm) : "",
-      t: tip,
-    });
-    return `${location.origin}${location.pathname}#/parent?d=${d}`;
-  };
+  const shareLink = () => `${location.origin}${location.pathname}${parentHash(db, id)}`;
   return (
     <main>
       <Top title={student.name} onBack={() => go("#/class")} />
@@ -196,6 +187,21 @@ export function Student({ id }: { id: string }) {
         </p>
         {latest && !latest.unclear ? <p className="text-[18px]">{aserLine(latest.levelAssigned, latest.accuracy, latest.wcpm)}</p> : null}
         {student.problemSounds.length ? <p className="text-[18px]">{t("Sounds: {x}", { x: student.problemSounds.join(", ") })}</p> : null}
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Reading language")} data-testid="read-lang">
+          <span className="text-[16px] font-semibold">{t("Reading language")}</span>
+          {READ_LANGS.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              lang={l.id}
+              aria-pressed={student.lang === l.id}
+              className={`tap rounded-[10px] border-[1.5px] px-3 text-[16px] font-semibold ${student.lang === l.id ? "border-indigo bg-indigo text-chalk" : "border-indigo/40 text-indigo"}`}
+              onClick={() => update((d) => ({ ...d, students: d.students.map((s) => (s.id === student.id ? { ...s, lang: l.id } : s)) }))}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
         <BigButton onClick={() => go("#/test")}>{t("New check")}</BigButton>
         <BigButton tone="paper" onClick={() => go(`#/practice/${student.id}`)}>
           {t("Practise")}

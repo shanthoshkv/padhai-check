@@ -1,6 +1,7 @@
+import { SPEECH_TAG } from "../langs";
 import type { Lang } from "../types";
 
-const TAG: Record<Lang, string> = { kn: "kn-IN", hi: "hi-IN", en: "en-IN" };
+const TAG = SPEECH_TAG;
 
 export function canSpeak(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
