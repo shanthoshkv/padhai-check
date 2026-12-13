@@ -11,6 +11,7 @@ import { suggestNext, soundParts } from "../score/curriculum";
 import { stretchStudents } from "../score/goals";
 import { generatePractice } from "../score/generate";
 import { groupByNeed, pairReaders, soundOfWeek } from "../score/groups";
+import { speak } from "../speech/tts";
 import { go, queryOf } from "../router";
 import { addAbsence, addStudent, addVisit, latestCheck } from "../storage";
 import { needLineT, useT } from "../i18n";
@@ -30,7 +31,7 @@ const ORDER: Diagnosis[] = ["decoding", "speed", "phrasing", "comprehension"];
 
 export function Dashboard() {
   const { db, update } = useStore();
-  const { t } = useT();
+  const { t, lang } = useT();
   const needs = whoNeedsMe(db.students, db.attempts, Date.now(), db.visits, db.absences);
   const ready = stretchStudents(db);
   const warnings = earlyWarnings(db.students, db.attempts);
@@ -76,10 +77,14 @@ export function Dashboard() {
     setNextFor(null);
     const route = commandRoute(cmd, needs[0]?.student.id ?? null);
     if (route) {
-      setNotice(cmd.kind === "open" ? `Opening ${cmd.label}.` : `Opening check for ${needs[0].student.name}.`);
+      setNotice(cmd.kind === "open" ? `Opening ${cmd.label}.` : `Opening check for ${cmd.kind === "check" ? cmd.student.name : needs[0].student.name}.`);
       return go(route);
     }
-    if (cmd.kind === "filter") {
+    if (cmd.kind === "who") {
+      const answer = needs.length ? `${t("Who needs me today")}: ${needs.slice(0, 3).map((n) => n.student.name).join(", ")}.` : t("No one needs you today.");
+      setNotice(answer);
+      void speak(answer, lang);
+    } else if (cmd.kind === "filter") {
       setBelow(cmd.level);
       setFilterOn(true);
       setNotice("");
@@ -139,6 +144,7 @@ export function Dashboard() {
       <div className="grid gap-3 pl-14 pr-4 pt-3">
         <LangSwitch />
         <CommandBar
+          startOpen
           onCommand={(cmd) => run(cmd)}
           onUndo={() => {
             setBelow(null);

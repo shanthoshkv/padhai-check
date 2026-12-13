@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseVoice } from "./tts";
+import { chooseVoice, langOf, piecesOf } from "./tts";
 
 const heera = { lang: "en-IN", name: "Microsoft Heera", localService: true };
 const ravi = { lang: "en-IN", name: "Microsoft Ravi", localService: true };
@@ -28,4 +28,10 @@ describe("chooseVoice", () => {
     expect(chooseVoice("hi", [...installed, kalpana])).toBe(kalpana);
     expect(chooseVoice("kn", [...installed, { lang: "kn-IN", localService: true }])?.lang).toBe("kn-IN");
   });
+});
+
+it("language follows the script of the text", () => {
+  expect(langOf("ನಮಸ್ಕಾರ", "en")).toBe("kn");
+  expect(langOf("नमस्कार", "mr")).toBe("mr");
+  expect(piecesOf("Hello.\nनमस्ते", "en").map((p) => p.lang)).toEqual(["en", "hi"]);
 });

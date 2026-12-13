@@ -56,7 +56,7 @@ export function TimeLapse({ t, month, setMonth, playing, setPlaying }: { t: T; m
         />
         <span className="w-9 font-bold">{MONTHS[month]}</span>
       </label>
-      <span>{t("Academic year 2025-26 (illustrative)")}</span>
+      <span>{t("ASER 2024, rural government schools")}</span>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { ReadAloud } from "./readaloud";
 import { parseHash, go, type Route } from "./router";
 import { Assess } from "./screens/Assess";
 import { Dashboard } from "./screens/Dashboard";
@@ -100,8 +101,9 @@ export function App() {
   return (
     <div className="min-h-screen bg-paper text-ink" lang={lang}>
       <StatusBadge />
+      <ReadAloud raised={!hideNav} />
       <Suspense fallback={null}><Tour route={route} /></Suspense>
-      <div key={generation} className={`mx-auto min-h-screen w-full border-x border-rule notebook ${hideNav ? "" : "pb-24"}`}>
+      <div key={generation} className={`mx-auto min-h-screen w-full border-x border-rule notebook ${hideNav ? "pb-16" : "pb-40"}`}>
         <Suspense fallback={<p className="p-6 text-[18px]">…</p>}>{screen}</Suspense>
       </div>
       {hideNav ? null : (

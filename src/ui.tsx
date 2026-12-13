@@ -147,12 +147,15 @@ export function WisprField({
   example,
   testId = "wispr-field",
   autoFocus = false,
+  choose,
 }: {
   value: string;
   onChange: (value: string) => void;
   example?: string;
   testId?: string;
   autoFocus?: boolean;
+  /** Picks among the speech engine's guesses. */
+  choose?: (guesses: string[]) => string;
 }) {
   const { t, lang } = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -160,19 +163,21 @@ export function WisprField({
   valueRef.current = value;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
-  const session = useRef<{ stop: () => string } | null>(null);
+  const session = useRef<Awaited<ReturnType<typeof holdTalk>> | null>(null);
+  const [failed, setFailed] = useState("");
   const pending = useRef<Promise<unknown> | null>(null);
   const bars = useRef<number[]>(Array(28).fill(0));
   const [live, setLive] = useState(false);
   const [hint, setHint] = useState(() => localStorage.getItem("padhai-flow-hint") !== "1");
   const [, paint] = useState(0);
 
-  function finish() {
+  async function finish() {
     const talk = session.current;
     session.current = null;
     setLive(false);
     if (!talk) return;
-    const heard = talk.stop();
+    const heard = await talk.stop();
+    setFailed(heard ? "" : talk.error() || "no-speech");
     if (!heard) return;
     const prev = valueRef.current.trim();
     onChangeRef.current(prev ? `${prev} ${heard}` : heard);
@@ -186,7 +191,7 @@ export function WisprField({
     const job = holdTalk(lang, (level) => {
       bars.current = [...bars.current.slice(1), level];
       paint((n) => n + 1);
-    }).then((talk) => {
+    }, choose).then((talk) => {
       session.current = talk;
     }).catch(() => setLive(false));
     pending.current = job.finally(() => {
@@ -197,7 +202,7 @@ export function WisprField({
   function end() {
     const job = pending.current;
     if (job) void job.then(() => finish());
-    else finish();
+    else void finish();
   }
 
   const api = useRef<FlowApi>({ begin, end });
@@ -222,7 +227,7 @@ export function WisprField({
       <span className="flex items-center gap-2 text-[16px] font-semibold text-indigo">
         <button
           type="button"
-          className="tap inline-flex h-12 w-12 items-center justify-center rounded-full bg-indigo text-chalk"
+          className="tap inline-flex h-16 w-16 items-center justify-center rounded-full bg-indigo text-chalk"
           aria-label={t("Hold to talk")}
           data-testid={`${testId}-mic`}
           onPointerDown={(event) => {
@@ -239,6 +244,7 @@ export function WisprField({
         </button>
         {t("Say or type it")}
       </span>
+      {failed ? <p className="text-[15px] text-redpen" role="alert" data-testid="mic-error">🎤 ✗ {failed}</p> : null}
       {hint ? (
         <button
           type="button"
@@ -287,7 +293,7 @@ export function LangSwitch() {
   const { t, lang } = useT();
   const current = UI_LANGS.find((item) => item.id === lang) ?? UI_LANGS[0];
   return (
-    <details className="relative z-20 shrink-0" dir="ltr" data-testid="lang-switch">
+    <details className="relative z-20 shrink-0 self-start justify-self-end" dir="ltr" data-testid="lang-switch">
       <summary className="tap cursor-pointer list-none rounded-[10px] border-[1.5px] border-indigo px-3 text-[16px] font-semibold text-indigo [&::-webkit-details-marker]:hidden" aria-label={t("Language")}>
         {current.label}
       </summary>

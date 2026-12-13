@@ -26,23 +26,24 @@ describe("gov", () => {
     expect(reporting(schools)).toBe(schools.length);
   });
 
-  it("districtStats is deterministic, bounded, aser sums to 100", () => {
+  it("district figures are the published state survey, and the home district keeps the demo schools", () => {
     const a = districtStats("558", "KA");
     expect(districtStats("558", "KA")).toEqual(a);
-    const base = STATES.find((s) => s[0] === "KA")![4];
-    expect(Math.abs(a.pctAtNipun - base)).toBeLessThanOrEqual(12);
+    expect(a.pctAtNipun).toBe(STATES.find((s) => s[0] === "KA")![4]);
     expect(a.aser.reduce((x, y) => x + y, 0)).toBe(100);
-    expect(a.aser.length).toBe(5);
-    expect(a.schools).toBeGreaterThanOrEqual(80);
-    expect(a.schools).toBeLessThanOrEqual(2500);
+    expect(a.schools).toBe(0);
+    const home = districtStats("572", "KA");
+    expect(home.schools).toBeGreaterThan(0);
+    expect(home.pctAtNipun).not.toBe(a.pctAtNipun);
   });
 
-  it("time-lapse ramps up, latest month is unchanged, deterministic", () => {
-    const a = districtStats("519", "AP", 0).pctAtNipun, b = districtStats("519", "AP").pctAtNipun;
-    expect(b - a).toBeGreaterThan(12);
-    expect(districtStats("519", "AP", LATEST)).toEqual(districtStats("519", "AP"));
-    expect(stateStats("KA").pctAtNipun).toBe(52);
-    for (let m = 1; m <= LATEST; m++) expect(stateStats("UP", m).pctAtNipun).toBeGreaterThanOrEqual(stateStats("UP", m - 1).pctAtNipun - 1);
+  it("state figures are ASER 2024 and do not change by month", () => {
+    expect(stateStats("KA").pctAtNipun).toBe(15.4);
+    expect(stateStats("KA", 0)).toEqual(stateStats("KA", LATEST));
+    expect(stateStats("UP").avgWcpm).toBe(31.6);
+    expect(stateStats("HP").storyPct).toBe(70.1);
+    expect(stateStats("ML").reportingPct).toBe(38.4);
+    expect(stateStats("GA").pctAtNipun).toBeNaN();
   });
 
   it("lowestDistricts returns 10 sorted ascending, filterable by state", () => {

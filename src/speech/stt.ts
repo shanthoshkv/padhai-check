@@ -27,6 +27,8 @@ interface RecognitionAlternative {
 
 interface RecognitionResult {
   isFinal: boolean;
+  length?: number;
+  [index: number]: RecognitionAlternative;
   0: RecognitionAlternative;
 }
 
@@ -39,9 +41,10 @@ interface Recognition {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives: number;
   onresult: ((event: RecognitionEvent) => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event?: { error?: string }) => void) | null;
   start: () => void;
   stop: () => void;
 }
@@ -65,15 +68,27 @@ export function playDemo(words: Word[], onWord: (word: Word) => void, onDone: ()
   };
 }
 
-export function startWebSpeech(lang: string, onWords: (words: Word[]) => void, onInterim?: (text: string[]) => void): { stop: () => void } {
+export function startWebSpeech(lang: string, onWords: (words: Word[]) => void, onInterim?: (text: string[]) => void, choose?: (guesses: string[]) => string): { stop: () => void; finish: () => Promise<void>; error: () => string } {
   const Ctor = recognitionCtor();
   if (!Ctor) throw new Error("no-speech");
   const rec = new Ctor();
   rec.lang = speechTag(lang);
   rec.continuous = true;
   rec.interimResults = true;
+  if (choose) rec.maxAlternatives = 5;
   const origin = performance.now();
   let stopped = false;
+  let pending = "";
+  let failure = "";
+  const timed = (transcript: string, score: number): Word[] => {
+    const pieces = transcript.trim().split(/\s+/).filter(Boolean);
+    const confidence = score > 0 ? score : 0.8;
+    const now = (performance.now() - origin) / 1000;
+    return pieces.map((piece, index) => {
+      const end = now - (pieces.length - 1 - index) * 0.05;
+      return { text: piece, start: Math.max(0, end - 0.3), end, confidence };
+    });
+  };
   rec.onresult = (event) => {
     const fresh: Word[] = [];
     const partial: string[] = [];
@@ -81,27 +96,15 @@ export function startWebSpeech(lang: string, onWords: (words: Word[]) => void, o
       const result = event.results[i];
       if (!result.isFinal) partial.push(result[0].transcript);
       if (!result.isFinal) continue;
-      const alt = result[0];
-      const pieces = alt.transcript.trim().split(/\s+/).filter(Boolean);
-      if (!pieces.length) continue;
-      const confidence = alt.confidence > 0 ? alt.confidence : 0.8;
-      const now = (performance.now() - origin) / 1000;
-      const each = 0.3;
-      pieces.forEach((piece, index) => {
-        const wordEnd = now - (pieces.length - 1 - index) * 0.05;
-        fresh.push({
-          text: piece,
-          start: Math.max(0, wordEnd - each),
-          end: wordEnd,
-          confidence,
-        });
-      });
+      const said = choose ? choose(Array.from({ length: result.length ?? 1 }, (_, n) => result[n].transcript)) : result[0].transcript;
+      fresh.push(...timed(said, result[0].confidence));
     }
+    pending = partial.join(" ");
     onInterim?.(partial);
     if (fresh.length) onWords(fresh);
   };
-  rec.onerror = () => {
-    /* the read screen surfaces a blocked mic if nothing arrives */
+  rec.onerror = (event) => {
+    failure = event?.error ?? "error";
   };
   rec.onend = () => {
     if (stopped) return;
@@ -112,10 +115,33 @@ export function startWebSpeech(lang: string, onWords: (words: Word[]) => void, o
     }
   };
   rec.start();
-  return {
+  const handle = {
+    error: () => failure,
+    /** Ask for the last words and wait for them, then stop. */
+    finish: () =>
+      new Promise<void>((resolve) => {
+        const done = () => {
+          window.clearTimeout(timer);
+          handle.stop();
+          resolve();
+        };
+        const timer = window.setTimeout(done, 2000);
+        stopped = true;
+        rec.onend = done;
+        try {
+          rec.stop();
+        } catch {
+          done();
+        }
+      }),
     stop() {
       stopped = true;
       rec.onend = null;
+      // The engine finalises only after a pause, and after stop() it is too late. Keep what it has so far.
+      rec.onresult = null;
+      const tail = timed(pending, 0);
+      pending = "";
+      if (tail.length) onWords(tail);
       try {
         rec.stop();
       } catch {
@@ -123,6 +149,7 @@ export function startWebSpeech(lang: string, onWords: (words: Word[]) => void, o
       }
     },
   };
+  return handle;
 }
 
 /** Recorded blob (WebM/Opus etc.) -> 16 kHz mono 16-bit WAV, which Bhashini accepts. */
@@ -243,23 +270,24 @@ export async function startLive(lang: Lang, onWords: (words: Word[]) => void, au
 }
 
 /** Hold-to-talk. `stop` returns the transcript. `onRms` is the live capture level. */
-export async function holdTalk(lang: string, onRms: (level: number) => void): Promise<{ stop: () => string }> {
+export async function holdTalk(lang: string, onRms: (level: number) => void, choose?: (guesses: string[]) => string): Promise<{ stop: () => Promise<string>; error: () => string }> {
   stopSpeaking();
   const ear = await openEar();
   let text = "";
   const timer = window.setInterval(() => onRms(ear.frames.at(-1)?.rms ?? 0), 50);
-  let handle: { stop: () => void } | null = null;
+  let handle: ReturnType<typeof startWebSpeech> | null = null;
   try {
     handle = startWebSpeech(lang, (words) => {
       text = `${text} ${words.map((word) => word.text).join(" ")}`.trim();
-    });
+    }, undefined, choose);
   } catch {
     handle = null;
   }
   return {
-    stop() {
+    error: () => (handle ? handle.error() : "no speech engine in this browser"),
+    async stop() {
       window.clearInterval(timer);
-      handle?.stop();
+      await handle?.finish();
       ear.stop();
       onRms(0);
       return text.trim();

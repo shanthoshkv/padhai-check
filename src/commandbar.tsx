@@ -7,13 +7,15 @@ import { commandLabel } from "./score/dispatch";
 import { useStore } from "./store";
 import { BigButton, WisprField } from "./ui";
 
-const SAFE = new Set<TeacherCommand["kind"]>(["open", "filter", "next", "weak"]);
+const SAFE = new Set<TeacherCommand["kind"]>(["open", "filter", "next", "weak", "who", "check"]);
 
 /** Say-or-type teacher commands. Open and filter run at once (Undo). Data changes wait for ✓. */
-export function CommandBar({ onCommand, onUndo }: { onCommand: (cmd: TeacherCommand, text: string) => void; onUndo?: () => void }) {
+export function CommandBar({ onCommand, onUndo, startOpen = false }: { onCommand: (cmd: TeacherCommand, text: string) => void; onUndo?: () => void; startOpen?: boolean }) {
   const { db } = useStore();
   const { t, lang } = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
+  const [tapped, setTapped] = useState(false);
+  const [said, setSaid] = useState("");
   const [text, setText] = useState("");
   const [undo, setUndo] = useState<{ kind: TeacherCommand["kind"]; tpl: string; vars: Record<string, string> } | null>(null);
   const ran = useRef("");
@@ -28,16 +30,18 @@ export function CommandBar({ onCommand, onUndo }: { onCommand: (cmd: TeacherComm
   useEffect(() => {
     if (!cmd || !SAFE.has(cmd.kind) || ran.current === text) return;
     ran.current = text;
+    setSaid(text);
     const label = commandLabel(cmd);
     onCommandRef.current(cmd, text);
-    if (lang in SPEECH_TAG) void speak(t(label[0], label[1]), lang);
+    // "who" is answered aloud by the screen itself, with the names.
+    if (cmd.kind !== "who" && lang in SPEECH_TAG) void speak(t(label[0], label[1]), lang);
     setUndo({ kind: cmd.kind, tpl: label[0], vars: label[1] });
     setText("");
   }, [cmd, text, lang, t]);
   if (!open)
     return (
       <div className="grid gap-2">
-        <BigButton tone="paper" testId="command-open" onClick={() => setOpen(true)}>
+        <BigButton tone="paper" testId="command-open" onClick={() => { setTapped(true); setOpen(true); }}>
           {t("Voice command")}
         </BigButton>
         {undo ? <UndoBar tpl={undo.tpl} vars={undo.vars} onUndo={() => { if (undo.kind === "filter" || undo.kind === "weak") onUndo?.(); else history.back(); setUndo(null); }} /> : null}
@@ -48,10 +52,12 @@ export function CommandBar({ onCommand, onUndo }: { onCommand: (cmd: TeacherComm
       <WisprField
         value={text}
         onChange={(next) => setText(correctNames(next, db.students))}
-        example="next child · mark Ravi absent · show weak readers"
+        example="start Ravi's check · who needs help today?"
         testId="teacher-command-field"
-        autoFocus
+        choose={(guesses) => guesses.find((guess) => parseTeacherCommand(correctNames(guess, db.students), db.students)) ?? guesses[0]}
+        autoFocus={tapped}
       />
+      {said && !text ? <p className="text-[18px] font-semibold text-leaf" role="status" data-testid="heard">🎧 “{said}”</p> : null}
       {cmd && !SAFE.has(cmd.kind) ? (
         <div className="grid gap-2" data-testid="command-confirm">
           <p className="text-[20px] font-semibold">{t(tpl, vars)}</p>

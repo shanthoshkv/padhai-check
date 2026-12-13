@@ -9,6 +9,7 @@ import { useT } from "../i18n";
 import { useStore } from "../store";
 import type { AlignedToken, Attempt, TokenStatus } from "../types";
 import { DIAGNOSIS_NAME, LEVEL_NAME } from "../types";
+import { MissedWords, ParentVoiceNote } from "../coach";
 import { BigButton, SpeakerButton, Top, WisprField, markClass } from "../ui";
 import { speak } from "../speech/tts";
 
@@ -28,11 +29,15 @@ export function TeacherCard({ id }: { id: string }) {
     return (
       <main>
         <Top title={t("Check")} onBack={() => go("#/class")} />
-        <p className="px-4 py-6 text-[20px]">{t("That check is not on this phone.")}</p>
+        <div className="grid gap-3 px-4 py-6">
+          <p className="text-[20px]">{t("That check is not on this phone.")}</p>
+          <BigButton onClick={() => go("#/class")}>{t("Back")}</BigButton>
+        </div>
       </main>
     );
   }
 
+  const missed = [...new Set(attempt.alignment.filter((token) => ["substituted", "skipped"].includes(effective(token))).map((token) => token.word))].slice(0, 6);
   const notes = db.notes.filter((item) => item.studentId === student.id);
   const retell = attempt.retell;
   const punct = `${attempt.punctuation.hit} of ${attempt.punctuation.total}`;
@@ -86,7 +91,7 @@ export function TeacherCard({ id }: { id: string }) {
           <p className="text-[28px] font-bold">{t("Unclear audio — retest")}</p>
         ) : (
           <>
-            <p className="text-[18px] font-semibold text-indigo">
+            <p className="-rotate-1 text-[24px] font-bold text-redpen">
               {attempt.diagnosis ? t(DIAGNOSIS_NAME[attempt.diagnosis]) : t("Check")} · {t("Reading level {x}", { x: t(LEVEL_NAME[attempt.levelAssigned]) })}
             </p>
             <dl className="grid grid-cols-2 gap-3">
@@ -123,9 +128,10 @@ export function TeacherCard({ id }: { id: string }) {
 
         <div className="page flex flex-wrap items-baseline gap-x-1 text-[24px]" data-testid="passage-map">
           {attempt.alignment.map((token, index) => (
-            <WordChip key={index} token={token} active={active === index} onClick={() => cycle(index)} />
+            <WordChip key={index} delay={Math.min(index * 70, 3000)} token={token} active={active === index} onClick={() => cycle(index)} />
           ))}
         </div>
+        {attempt.unclear ? null : <MissedWords words={missed} lang={student.lang} />}
         <BigButton tone="paper" onClick={play}>
           {t("Play the reading")}
         </BigButton>
@@ -214,6 +220,7 @@ export function TeacherCard({ id }: { id: string }) {
           </ul>
         </section>
         <SpeakerButton label="Hear the level" onClick={() => void speak(`${student.name}. ${LEVEL_NAME[attempt.levelAssigned]}.`, student.lang)} />
+        {attempt.unclear ? null : <ParentVoiceNote name={student.name} lang={student.lang} word={missed[0]} />}
         <BigButton tone="indigo" onClick={() => go(`#/practice/${student.id}?mode=${attempt.diagnosis ?? "decoding"}`)}>
           Give practice
         </BigButton>
@@ -233,13 +240,13 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function WordChip({ token, active, onClick }: { token: AlignedToken; active: boolean; onClick: () => void }) {
+function WordChip({ token, active, onClick, delay }: { delay: number; token: AlignedToken; active: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className={`w tap ${markClass(effective(token))} ${token.teacherStatus ? "underline decoration-double decoration-indigo" : ""} ${token.status === "unread" ? "opacity-50" : ""} ${active ? "bg-indigo/10" : ""}`}
-      style={{ lineHeight: 1.2 }}
+      style={{ lineHeight: 1.2, animationDelay: `${delay}ms`, animationFillMode: "backwards" }}
     >
       {token.hesitationBefore && token.status !== "unread" ? "⋯ " : ""}
       {token.word}

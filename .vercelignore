@@ -1,0 +1,7 @@
+.remember
+.playwright-mcp
+.claude
+GROK_PLAN*.md
+dist
+node_modules
+*.log

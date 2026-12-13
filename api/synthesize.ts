@@ -1,5 +1,5 @@
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
-import { escapeXml } from "./voices";
+import { escapeXml } from "./voices.js";
 
 /** Speak one line with a Microsoft neural voice. Returns MP3 bytes. */
 export async function synthesize(text: string, voice: string, rate: string): Promise<Uint8Array> {

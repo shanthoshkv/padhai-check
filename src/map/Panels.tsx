@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { DISTRICTS } from "../score/districtIndex";
-import { METRICS, MONTHS, districtStats, lowestDistricts, stateStats, type DistrictStats, type Metric } from "../score/gov";
+import { METRICS, districtStats, lowestDistricts, stateStats, type DistrictStats, type Metric } from "../score/gov";
 import { ASER_LEVELS } from "../score/aser";
 import { STATES } from "../score/indiaMap";
 import type { T } from "../i18n";
@@ -13,37 +13,41 @@ export const loadAdopted = (): string[] => {
 };
 export const saveAdopted = (a: string[]) => { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* ignore */ } };
 
-const fmt = (m: Metric, v: number) => v + METRICS.find((x) => x.id === m)!.unit;
+const fmt = (m: Metric, v: number) => Number.isFinite(v) ? v + METRICS.find((x) => x.id === m)!.unit : "—";
 const SNAME = new Map(STATES.map((s) => [s.code, s.name]));
 const ASER_BG = ["bg-redpen", "bg-marigold", "bg-slate/60", "bg-indigo", "bg-leaf"];
 const signed = (n: number) => (n > 0 ? "+" : "") + n;
 
-function Side({ t, name, place, stats, metric, month }: { t: T; name: string; place: string; stats: DistrictStats; metric: Metric; month: number }) {
+function Side({ t, name, place, stats, metric }: { t: T; name: string; place: string; stats: DistrictStats; metric: Metric; month: number }) {
   const cur = METRICS.find((x) => x.id === metric)!;
   const value = cur.get(stats);
   return (
     <div className="min-w-0">
       <h3 className="text-[16px] font-bold leading-tight">{name}</h3>
       <p className="text-[13px]">{place}</p>
-      <p className="mt-1 text-[32px] font-bold leading-none">{value}{cur.unit === "%" ? "%" : ""}</p>
-      <p className="text-[12px]">{t(cur.label)}, {MONTHS[month]} ({t("illustrative")})</p>
+      <p className="mt-1 text-[32px] font-bold leading-none">{Number.isFinite(value) ? `${value}${cur.unit === "%" ? "%" : ""}` : t("Not in ASER 2024")}</p>
+      <p className="text-[12px]">{t(cur.label)} ({t("ASER 2024")})</p>
       <dl className="mt-2 grid gap-1 text-[13px]">
-        <div><dt>{t("Schools")}</dt><dd className="text-[16px] font-bold">{stats.schools.toLocaleString()}</dd></div>
-        <div><dt>{t("Children checked")}</dt><dd className="text-[16px] font-bold">{stats.childrenChecked.toLocaleString()}</dd></div>
-        <div><dt>{t("Avg WCPM")}</dt><dd className="text-[16px] font-bold">{stats.avgWcpm}</dd></div>
+        {stats.schools > 0 ? <div><dt>{t("Schools")}</dt><dd className="text-[16px] font-bold">{stats.schools.toLocaleString()}</dd></div> : null}
+        {stats.childrenChecked > 0 ? <div><dt>{t("Children checked")}</dt><dd className="text-[16px] font-bold">{stats.childrenChecked.toLocaleString()}</dd></div> : null}
+        <div><dt>{t("Std III subtraction %")}</dt><dd className="text-[16px] font-bold">{Number.isFinite(stats.avgWcpm) ? `${stats.avgWcpm}%` : "—"}</dd></div>
       </dl>
-      <p className="mt-2 text-[13px] font-bold">ASER</p>
-      <div className="flex h-4 overflow-hidden rounded-sm" role="img" aria-label={`ASER: ${ASER_LEVELS.map((l, i) => `${l} ${stats.aser[i]}%`).join(", ")}`}>
-        {stats.aser.map((v, i) => <div key={ASER_LEVELS[i]} className={ASER_BG[i]} style={{ width: `${v}%` }} />)}
-      </div>
-      <ul className="mt-1 grid gap-0.5 text-[12px]">
-        {ASER_LEVELS.map((l, i) => (
-          <li key={l} className="inline-flex items-center gap-1">
-            <span className={`inline-block h-2.5 w-2.5 rounded-sm ${ASER_BG[i]}`} />
-            {t(l)} {stats.aser[i]}%
-          </li>
-        ))}
-      </ul>
+      {Number.isFinite(stats.pctAtNipun) ? (
+        <>
+          <p className="mt-2 text-[13px] font-bold">ASER</p>
+          <div className="flex h-4 overflow-hidden rounded-sm" role="img" aria-label={`ASER: ${ASER_LEVELS.map((l, i) => `${l} ${stats.aser[i]}%`).join(", ")}`}>
+            {stats.aser.map((v, i) => <div key={ASER_LEVELS[i]} className={ASER_BG[i]} style={{ width: `${v}%` }} />)}
+          </div>
+          <ul className="mt-1 grid gap-0.5 text-[12px]">
+            {ASER_LEVELS.map((l, i) => (
+              <li key={l} className="inline-flex items-center gap-1">
+                <span className={`inline-block h-2.5 w-2.5 rounded-sm ${ASER_BG[i]}`} />
+                {t(l)} {stats.aser[i]}%
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -63,19 +67,18 @@ export function CompareBoard({ t, items, metric, month, onClear }: { t: T; items
   const cols = items.map((item) => column(item, month, t));
   const cur = METRICS.find((x) => x.id === metric)!;
   const pair = cols.length === 2 ? cols : null;
-  const diff = pair ? cur.get(pair[1].stats) - cur.get(pair[0].stats) : 0;
+  const diff = pair && Number.isFinite(cur.get(pair[0].stats)) && Number.isFinite(cur.get(pair[1].stats)) ? cur.get(pair[1].stats) - cur.get(pair[0].stats) : NaN;
   const unit = cur.unit === "%" ? t("pts") : "WCPM";
   const line = !pair
     ? t("Comparing {n}", { n: cols.length })
+    : !Number.isFinite(diff)
+      ? t("Not in ASER 2024")
     : diff === 0
       ? t("{b} is level with {a}", { a: pair[0].name, b: pair[1].name })
       : diff < 0
         ? t("{b} is {n} {u} behind {a}", { a: pair[0].name, b: pair[1].name, n: -diff, u: unit })
         : t("{b} is {n} {u} ahead of {a}", { a: pair[0].name, b: pair[1].name, n: diff, u: unit });
   const rowDefs: { key: string; label: string; mark: boolean; read: (s: DistrictStats) => number; show: (s: DistrictStats) => string }[] = [
-    { key: "schools", label: t("Schools"), mark: false, read: (s) => s.schools, show: (s) => s.schools.toLocaleString() },
-    { key: "children", label: t("Children checked"), mark: false, read: (s) => s.childrenChecked, show: (s) => s.childrenChecked.toLocaleString() },
-    { key: "wcpm", label: t("Avg WCPM"), mark: true, read: (s) => s.avgWcpm, show: (s) => String(s.avgWcpm) },
     ...METRICS.map((m) => ({ key: m.id, label: t(m.label), mark: true, read: (s: DistrictStats) => m.get(s), show: (s: DistrictStats) => fmt(m.id, m.get(s)) })),
     ...ASER_LEVELS.map((l, i) => ({ key: l, label: `ASER ${t(l)}`, mark: true, read: (s: DistrictStats) => s.aser[i], show: (s: DistrictStats) => `${s.aser[i]}%` })),
   ];
@@ -130,7 +133,7 @@ export function NeedsList({ t, metric, month, state, adopted, onAdopt, onZoom }:
   return (
     <section data-testid="india-needs" className="rounded-lg border border-rule bg-paper p-3">
       <h2 className="text-[18px] font-bold text-indigo">{t("Needs help most")}</h2>
-      <p className="text-[13px]">{state ? t("Lowest 10 in this state") : t("Lowest 10 in India")} — {t(METRICS.find((x) => x.id === metric)!.label)} ({t("illustrative")})</p>
+      <p className="text-[13px]">{state ? t("Lowest 10 in this state") : t("Lowest 10 in India")} — {t(METRICS.find((x) => x.id === metric)!.label)} ({t("ASER 2024")})</p>
       <ol className="mt-1 grid gap-1">
         {rows.map((r) => (
           <li key={r.id} className="border-b border-rule pb-1 text-[14px]">

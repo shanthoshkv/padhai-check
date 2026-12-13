@@ -1,5 +1,5 @@
-import { synthesize } from "./synthesize";
-import { neuralVoice, prosodyRate } from "./voices";
+import { synthesize } from "./synthesize.js";
+import { neuralVoice, prosodyRate } from "./voices.js";
 
 export const config = { runtime: "nodejs", maxDuration: 20 };
 
@@ -15,7 +15,8 @@ const json = (body: unknown, status = 200) =>
 const hostOf = (value: string | null) => {
   try {
     return value ? new URL(value).host : "";
-  } catch {
+  } catch (error) {
+    console.error("tts", error);
     return "";
   }
 };
@@ -46,7 +47,8 @@ export async function handleTts(req: Request): Promise<Response> {
   let body: { text?: unknown; lang?: unknown; rate?: unknown };
   try {
     body = await req.json();
-  } catch {
+  } catch (error) {
+    console.error("tts", error);
     return json({ error: "bad json" }, 400);
   }
   const text = typeof body.text === "string" ? body.text.trim() : "";
@@ -59,7 +61,8 @@ export async function handleTts(req: Request): Promise<Response> {
   try {
     const audio = await synthesize(text, voice, rate);
     return new Response(audio, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
+    console.error("tts", error);
     return json({ error: "TTS failed" }, 502);
   }
 }

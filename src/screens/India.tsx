@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { go } from "../router";
-import { LATEST, METRICS, MONTHS, binOf, districtStats, stateStats, type Metric } from "../score/gov";
+import { LATEST, METRICS, binOf, districtStats, stateStats, type Metric } from "../score/gov";
 import { ASER_LEVELS } from "../score/aser";
 import { DISTRICTS } from "../score/districtIndex";
 import { STATES as SHAPES, project } from "../score/indiaMap";
@@ -18,6 +18,7 @@ const SHADES = [
   { cls: "bg-indigo text-chalk", fill: "fill-indigo" },
   { cls: "bg-leaf text-chalk", fill: "fill-leaf" },
 ];
+const known = (v: number) => Number.isFinite(v);
 const shade = (m: Metric, v: number) => SHADES[binOf(m, v)];
 const binLabels = (m: Metric) => {
   const { bins, unit } = METRICS.find((x) => x.id === m)!;
@@ -312,8 +313,8 @@ export function India() {
     <main data-testid="india">
       <Top title={t("India view")} onBack={() => go("#/")} />
       <div className="grid gap-3 py-4 pl-14 pr-4">
-        <p className="text-[16px]">{t(METRICS.find((x) => x.id === metric)!.label)} — {t("by state (illustrative, not real data)")}</p>
-        <p className="text-[16px]">Submitted weeks are on the admin desk. This shading is a sample, so a demo school never becomes a national number.</p>
+        <p className="text-[16px]">{t(METRICS.find((x) => x.id === metric)!.label)} — {t("by state, ASER 2024 rural government schools")}</p>
+        <p className="text-[16px]">{t("Shading is ASER 2024. The demo school does not change the state figure.")}</p>
         <button type="button" className="tap self-start text-[16px] font-semibold text-indigo underline" onClick={() => go("#/adopt")}>Open admin desk</button>
         <MetricSwitch t={t} metric={metric} onChange={setMetric} />
         <TimeLapse t={t} month={month} setMonth={setMonth} playing={playing} setPlaying={setPlaying} />
@@ -509,11 +510,11 @@ export function India() {
                       d={s.d}
                       fillRule="evenodd"
                       {...clickable(() => void focus(s.code))}
-                      aria-label={`${s.name} ${pct === undefined ? "no data" : pct + METRICS.find((x) => x.id === metric)!.unit}`}
+                      aria-label={`${s.name} ${pct === undefined || !known(pct) ? "no data" : pct + METRICS.find((x) => x.id === metric)!.unit}`}
                       aria-pressed={isSel}
                       vectorEffect="non-scaling-stroke"
                       opacity={stateCode && !isSel ? 0.35 : 1}
-                      className={`cursor-pointer stroke-white [stroke-width:1px] outline-none hover:stroke-ink focus-visible:stroke-ink focus-visible:[stroke-width:3px] ${pct === undefined ? "fill-slate/30" : shade(metric, pct).fill}`}
+                      className={`cursor-pointer stroke-white [stroke-width:1px] outline-none hover:stroke-ink focus-visible:stroke-ink focus-visible:[stroke-width:3px] ${pct === undefined || !known(pct) ? "fill-slate/30" : shade(metric, pct).fill}`}
                       strokeLinejoin="round"
                     />
                   );
@@ -532,12 +533,12 @@ export function India() {
                         d={d.d}
                         fillRule="evenodd"
                         {...clickable(() => { setDistId(d.id); animateTo(fitDistrict(focusBox(d.d))); })}
-                        aria-label={`${d.name}, ${curState?.name}: ${get(st)} ${t(METRICS.find((x) => x.id === metric)!.label)}`}
+                        aria-label={`${d.name}, ${curState?.name}: ${known(get(st)) ? get(st) : t("Not in ASER 2024")} ${t(METRICS.find((x) => x.id === metric)!.label)}`}
                         aria-pressed={on}
                         vectorEffect="non-scaling-stroke"
                         opacity={distId && !on ? 0.45 : 1}
                         style={on ? { filter: "drop-shadow(0 0 6px rgba(26,31,46,.55))" } : undefined}
-                        className={`cursor-pointer outline-none hover:stroke-ink focus-visible:stroke-ink focus-visible:[stroke-width:3px] ${shade(metric, get(st)).fill} ${on ? "stroke-ink [stroke-width:3.5px]" : "stroke-white [stroke-width:0.6px]"}`}
+                        className={`cursor-pointer outline-none hover:stroke-ink focus-visible:stroke-ink focus-visible:[stroke-width:3px] ${known(get(st)) ? shade(metric, get(st)).fill : "fill-slate/30"} ${on ? "stroke-ink [stroke-width:3.5px]" : "stroke-white [stroke-width:0.6px]"}`}
                         strokeLinejoin="round"
                       />
                     );
@@ -581,7 +582,7 @@ export function India() {
                 <rect x={560} y={20} width={400} height={84} rx={6} fill="#fff" fillOpacity={0.88} stroke="#1A1F2E" strokeWidth={2} />
                 <rect x={566} y={26} width={388} height={72} rx={4} fill="none" stroke="#1F2F8F" strokeWidth={1} />
                 <text x={576} y={60} fontSize={32} fontWeight="bold" fill="#1F2F8F">{t("Reading fluency in India")}</text>
-                <text x={576} y={86} fontSize={22} fill="#1A1F2E">{t(METRICS.find((x) => x.id === metric)!.label)}, {MONTHS[month]} ({t("illustrative")})</text>
+                <text x={576} y={86} fontSize={22} fill="#1A1F2E">{t(METRICS.find((x) => x.id === metric)!.label)} ({t("ASER 2024")})</text>
                 <g transform="translate(910 190)">
                   <circle r={44} fill="#fff" fillOpacity={0.85} stroke="#1A1F2E" strokeWidth={2} />
                   <polygon points="0,-36 11,12 0,3 -11,12" fill="#1A1F2E" />
@@ -621,7 +622,7 @@ export function India() {
                 <span className="inline-block h-4 w-4 rounded-sm bg-slate/30" />
                 no data
               </li>
-              <li>({t("illustrative")})</li>
+              <li>({t("ASER 2024")})</li>
             </ul>
 
             <div role="group" aria-label={t("Panel")} className="flex gap-1">
@@ -645,25 +646,30 @@ export function India() {
               <section data-testid="india-district" aria-live="polite" className="rounded-lg border border-rule bg-paper p-3">
                 <h2 className="text-[22px] font-bold text-indigo">{curDist.name}</h2>
                 <p className="text-[14px]">{curState?.name}</p>
-                <p className="mt-1 text-[48px] font-bold leading-none">{get(curStats)}{METRICS.find((x) => x.id === metric)!.unit === "%" ? "%" : ""}</p>
-                <p className="text-[14px]">{t(METRICS.find((x) => x.id === metric)!.label)}, {MONTHS[month]} ({t("illustrative, not real data")})</p>
+                <p className="mt-1 text-[48px] font-bold leading-none">{known(get(curStats)) ? `${get(curStats)}%` : t("Not in ASER 2024")}</p>
+                <p className="text-[14px]">{t(METRICS.find((x) => x.id === metric)!.label)} ({t("ASER 2024 rural government schools")})</p>
+                {curDist.name === "Bengaluru Urban" && metric === "nipun" ? <p className="text-[14px]">{t("This district's NIPUN figure is the loaded demo schools.")}</p> : null}
                 <dl className="mt-2 grid grid-cols-3 gap-2 text-[14px]">
-                  <div><dt>{t("Schools")}</dt><dd className="text-[18px] font-bold">{curStats.schools.toLocaleString()}</dd></div>
-                  <div><dt>{t("Children checked")}</dt><dd className="text-[18px] font-bold">{curStats.childrenChecked.toLocaleString()}</dd></div>
-                  <div><dt>{t("Avg WCPM")}</dt><dd className="text-[18px] font-bold">{curStats.avgWcpm}</dd></div>
+                  {curStats.schools > 0 ? <div><dt>{t("Schools")}</dt><dd className="text-[18px] font-bold">{curStats.schools.toLocaleString()}</dd></div> : null}
+                  {curStats.childrenChecked > 0 ? <div><dt>{t("Children checked")}</dt><dd className="text-[18px] font-bold">{curStats.childrenChecked.toLocaleString()}</dd></div> : null}
+                  <div><dt>{t("Std III subtraction %")}</dt><dd className="text-[18px] font-bold">{known(curStats.avgWcpm) ? `${curStats.avgWcpm}%` : "—"}</dd></div>
                 </dl>
-                <p className="mt-2 text-[14px] font-bold">ASER</p>
-                <div className="flex h-5 overflow-hidden rounded-sm" role="img" aria-label={`ASER: ${ASER_LEVELS.map((l, i) => `${l} ${curStats.aser[i]}%`).join(", ")}`}>
-                  {curStats.aser.map((v, i) => <div key={i} className={ASER_BG[i]} style={{ width: `${v}%` }} />)}
-                </div>
-                <ul className="mt-1 grid grid-cols-2 gap-x-2 text-[13px]">
-                  {ASER_LEVELS.map((l, i) => (
-                    <li key={l} className="inline-flex items-center gap-1">
-                      <span className={`inline-block h-3 w-3 rounded-sm ${ASER_BG[i]}`} />
-                      {l} {curStats.aser[i]}%
-                    </li>
-                  ))}
-                </ul>
+                {known(curStats.pctAtNipun) ? (
+                  <>
+                    <p className="mt-2 text-[14px] font-bold">ASER</p>
+                    <div className="flex h-5 overflow-hidden rounded-sm" role="img" aria-label={`ASER: ${ASER_LEVELS.map((l, i) => `${l} ${curStats.aser[i]}%`).join(", ")}`}>
+                      {curStats.aser.map((v, i) => <div key={i} className={ASER_BG[i]} style={{ width: `${v}%` }} />)}
+                    </div>
+                    <ul className="mt-1 grid grid-cols-2 gap-x-2 text-[13px]">
+                      {ASER_LEVELS.map((l, i) => (
+                        <li key={l} className="inline-flex items-center gap-1">
+                          <span className={`inline-block h-3 w-3 rounded-sm ${ASER_BG[i]}`} />
+                          {l} {curStats.aser[i]}%
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
                 <div className="mt-2 flex flex-wrap gap-3 text-[16px]">
                   <button type="button" className="text-indigo underline" onClick={() => addPick({ key: "d" + curDist.id, label: curDist.name, hay: "", state: stateCode!, district: curDist.id })}>
                     {picks.some((x) => x.kind === "district" && x.id === curDist.id && x.state === stateCode) ? t("Pinned for compare") : t("Compare")}
@@ -678,7 +684,7 @@ export function India() {
             ) : curState ? (
               <section data-testid="india-state" aria-live="polite" className="rounded-lg border border-rule bg-paper p-3">
                 <h2 className="text-[22px] font-bold text-indigo">{curState.name}</h2>
-                <p className="text-[16px]">{stateSt ? `${get(stateSt)}${METRICS.find((x) => x.id === metric)!.unit === "%" ? "%" : " WCPM"} (${t("illustrative")})` : "No data"}</p>
+                <p className="text-[16px]">{stateSt && known(get(stateSt)) ? `${get(stateSt)}% (${t("ASER 2024")})` : t("Not in ASER 2024")}</p>
                 {dists ? <p className="text-[14px]">{dists.length} {t("districts")} — {t("tap one for details")}</p> : null}
                 {curState.code === "KA" ? (
                   <ul className="mt-1">

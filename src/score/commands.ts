@@ -303,6 +303,8 @@ export function parseVisit(raw: string, students: Student[]): Student | null {
 
 export type TeacherCommand =
   | { kind: "next" }
+  | { kind: "who" }
+  | { kind: "check"; student: Student }
   | { kind: "weak" }
   | { kind: "absent"; student: Student }
   | { kind: "filter"; level: AserLevel | null }
@@ -352,6 +354,11 @@ export function parseTeacherCommand(raw: string, students: Student[]): TeacherCo
     const aliases = new Set(students.flatMap((s) => s.aliases.map((a) => romanize(a))));
     const sound = commandTokens(raw).find((t) => t.roman && !PRACTICE_SKIP.has(t.roman) && !aliases.has(t.roman));
     if (sound) return { kind: "practice", sound: sound.raw, student };
+  }
+  if (/\b(who|kaun|yaar\w*|yar\w*)\b/.test(roman) && /\b(help|needs?|madad\w*|sahay\w*)\b/.test(roman)) return { kind: "who" };
+  if (/\b(starta?|che(ck|k|ka)|testa?|shuru|ja+nch|pariksh\w*)\b/.test(roman)) {
+    const student = named();
+    if (student) return { kind: "check", student };
   }
   if (/\b(below|behind|under|peeche|pichhe|piche|pichche|neeche|niche|nichche|kelage|kelagina|hinde|hinda)\b/.test(roman)) {
     return { kind: "filter", level: FILTER_LEVELS.find(([re]) => re.test(roman))?.[1] ?? null };

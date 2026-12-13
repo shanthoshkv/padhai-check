@@ -53,23 +53,47 @@ export function stopSpeaking() {
   }
 }
 
-function piecesOf(text: string): string[] {
-  if (text.length <= 1800) return [text];
-  const parts = text.split(/(?<=[.!?।])\s+/).map((part) => part.trim()).filter(Boolean);
-  const pieces: string[] = [];
-  let buf = "";
-  for (const part of parts.length ? parts : [text]) {
-    const next = buf ? `${buf} ${part}` : part;
-    if (buf && next.length > 1500) {
-      pieces.push(buf);
-      buf = part;
-    } else buf = next;
+const SCRIPTS: [RegExp, string, string[]][] = [
+  [/[\u0900-\u097F]/g, "hi", ["mr", "ne", "kok", "mai", "doi", "sa", "brx"]],
+  [/[\u0980-\u09FF]/g, "bn", ["as", "mni"]],
+  [/[\u0A00-\u0A7F]/g, "pa", []],
+  [/[\u0A80-\u0AFF]/g, "gu", []],
+  [/[\u0B00-\u0B7F]/g, "or", []],
+  [/[\u0B80-\u0BFF]/g, "ta", []],
+  [/[\u0C00-\u0C7F]/g, "te", []],
+  [/[\u0C80-\u0CFF]/g, "kn", []],
+  [/[\u0D00-\u0D7F]/g, "ml", []],
+  [/[\u0600-\u06FF]/g, "ur", ["ks", "sd"]],
+  [/[A-Za-z]/g, "en", []],
+];
+
+/** Language of the text, read off its script. `hint` settles scripts that several languages share. */
+export function langOf(text: string, hint: string): string {
+  let lang = hint;
+  let most = 0;
+  for (const [script, main, shared] of SCRIPTS) {
+    const count = text.match(script)?.length ?? 0;
+    if (count > most) {
+      most = count;
+      lang = shared.includes(hint) ? hint : main;
+    }
   }
-  if (buf) pieces.push(buf);
-  return pieces.length ? pieces : [text.slice(0, 1800)];
+  return lang;
 }
 
-async function neuralClip(text: string, lang: string, rate: number): Promise<Blob | null> {
+/** Sentences joined into requests of one language each, short enough for the proxy. */
+export function piecesOf(text: string, hint: string): { text: string; lang: string }[] {
+  const pieces: { text: string; lang: string }[] = [];
+  for (const part of text.split(/(?<=[.!?।])\s+|\n+/).flatMap((p) => p.trim().match(/[\s\S]{1,1500}/g) ?? [])) {
+    const lang = langOf(part, hint);
+    const last = pieces[pieces.length - 1];
+    if (last && last.lang === lang && last.text.length + part.length < 1500) last.text += ` ${part}`;
+    else pieces.push({ text: part, lang });
+  }
+  return pieces;
+}
+
+export async function neuralClip(text: string, lang: string, rate: number): Promise<Blob | null> {
   const ctrl = new AbortController();
   inflight = ctrl;
   const timer = window.setTimeout(() => ctrl.abort(), 12000);
@@ -168,19 +192,13 @@ export async function speak(text: string, lang: string, rate = 1): Promise<void>
   if (!trimmed) return;
   stopSpeaking();
   const mine = turn;
-  for (const piece of piecesOf(trimmed)) {
-    const blob = await neuralClip(piece, lang, rate);
+  for (const piece of piecesOf(trimmed, lang)) {
+    const blob = await neuralClip(piece.text, piece.lang, rate);
     if (mine !== turn) return;
-    if (!blob) {
-      await speakLocal(piece, lang, rate === 1 ? 0.92 : rate, mine);
-      return;
-    }
-    const played = await playBlob(blob, mine);
+    const played = blob ? await playBlob(blob, mine) : false;
     if (mine !== turn) return;
-    if (!played) {
-      await speakLocal(piece, lang, rate === 1 ? 0.92 : rate, mine);
-      return;
-    }
+    if (!played) await speakLocal(piece.text, piece.lang, rate === 1 ? 0.92 : rate, mine);
+    if (mine !== turn) return;
   }
 }
 

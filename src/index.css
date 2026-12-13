@@ -111,6 +111,11 @@ a {
   margin: 0 0.04em;
 }
 
+.w::after {
+  animation-delay: inherit;
+  animation-fill-mode: backwards;
+}
+
 .mk-ok {
   text-decoration: underline;
   text-decoration-color: #1e7a48;

@@ -51,7 +51,7 @@ Everything runs in the browser. There is no server and no API key, and the class
 
 ## Demo data
 
-All demo data is synthetic and deterministic (`src/synth.ts`): about 550 children across 6 schools in a fictional Yelahanka block, built from a fixed seed. No real children. State and district figures on the map are illustrative, not NAS/PARAKH data. The hero demo clips in `public/audio` are synthetic text-to-speech (Kannada), not recordings of children.
+All demo data is synthetic and deterministic (`src/synth.ts`): about 550 children across 6 schools in a fictional Yelahanka block, built from a fixed seed. No real children. State figures on the map are ASER 2024 rural government schools: Grade 3 children who can read a Grade 2 text, Grade 3 subtraction, Grade 5 reading, and the share in a government school. Each district uses its state figure. Goa, Manipur, Delhi, Ladakh, and the small territories are not in that table. Bengaluru Urban's NIPUN share is still the synthetic demo classes. The hero demo clips in `public/audio` are synthetic text-to-speech (Kannada), not recordings of children.
 
 ## Run it
 

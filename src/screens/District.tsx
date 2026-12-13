@@ -75,7 +75,7 @@ export function District() {
             </p>
             <section className="rounded-[10px] border border-indigo/20 p-3" data-testid="district-nas">
               <h2 className="text-[20px] font-bold text-indigo">{t("Your district vs state vs India")}</h2>
-              <p className="text-[14px]">{t("Illustrative figures — replace with published NAS/PARAKH data")}</p>
+              <p className="text-[14px]">{t("ASER 2024: Grade 3 in rural government schools who can read a Grade 2 text")}</p>
               <dl className="mt-1 flex gap-6 text-[18px]">
                 {([["Your district", all.pct], ["State", NAS_COMPARE.state], ["India", NAS_COMPARE.india]] as const).map(([k, v]) => (
                   <div key={k}>
@@ -84,7 +84,7 @@ export function District() {
                   </div>
                 ))}
               </dl>
-              <p className="text-[13px]">{t("Your district = loaded schools at NIPUN. State and India = illustrative % at grade level.")}</p>
+              <p className="text-[13px]">{t("Your district = loaded schools at NIPUN. Karnataka and India = ASER 2024 Grade 3 reading.")}</p>
             </section>
             <section className="rounded-[10px] border border-indigo/20 p-3" data-testid="district-cost">
               <h2 className="text-[20px] font-bold text-indigo">{t("Cost per child per year")}</h2>

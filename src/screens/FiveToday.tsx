@@ -32,8 +32,8 @@ export function FiveToday() {
       <ul>
         {five.map((s) => (
           <li key={s.id} className="flex items-center justify-between gap-2 py-1">
-            <span className="text-[20px] font-semibold" lang={s.lang}>{s.name}{checkedToday(db, s.id, day) ? " ✓" : ""}</span>
-            <button type="button" className="tap rounded-[10px] border border-indigo px-2 text-[16px]" onClick={() => update((cur) => addAbsence(cur, s.id))}>{t("Absent today")}</button>
+            <button type="button" className="tap flex-1 text-left text-[20px] font-semibold" lang={s.lang} onClick={() => go(dayHash(five, five.indexOf(s)))}>{s.name}{checkedToday(db, s.id, day) ? " ✓" : ""}</button>
+            <button type="button" className="tap rounded-[10px] px-3 text-[18px] text-ink/60" aria-label={t("Absent today")} title={t("Absent today")} onClick={() => update((cur) => addAbsence(cur, s.id))}>🚫</button>
           </li>
         ))}
       </ul>
@@ -46,12 +46,7 @@ export function FiveToday() {
       ) : null}
       <section data-testid="reading-tree">
         <h3 className="text-[18px] font-bold">{t("Reading tree")}</h3>
-        <svg viewBox="0 0 120 80" className="h-16 w-full" role="img" aria-label={String(leaves)}>
-          <rect x="56" y="40" width="8" height="28" fill="#8B5A2B" />
-          {Array.from({ length: Math.min(leaves, 12) }, (_, i) => (
-            <circle key={i} cx={18 + (i % 6) * 16} cy={16 + Math.floor(i / 6) * 16} r="5" fill="#2F7D4A" />
-          ))}
-        </svg>
+        <p className="text-[24px] leading-snug" role="img" aria-label={String(leaves)}>{"🌿".repeat(Math.min(leaves, 30))} <span className="text-[18px] font-bold text-leaf">{leaves}</span></p>
       </section>
       {up.length ? (
         <section data-testid="moved-up">

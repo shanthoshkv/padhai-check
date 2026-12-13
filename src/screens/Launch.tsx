@@ -6,6 +6,7 @@ import { useStore } from "../store";
 import { useT } from "../i18n";
 import { academicYear, INDIA_STATES, schoolCodeOf } from "../score/national";
 import type { ClassMeta, Lang } from "../types";
+import { TryIt } from "../tryit";
 import { BigButton, IconBook, IconHare, IconHouse, IconMic, LangSwitch } from "../ui";
 
 const CLASS_KEY = "padhai-class-set";
@@ -61,11 +62,12 @@ export function Launch() {
       <p className="mt-2 text-[15px] leading-snug">{t("Listen for a minute. See who needs you, and why.")}</p>
       <h2 className="mt-4 text-[18px] font-semibold">{t("Who are you?")}</h2>
       <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3">
-        <RoleCard testId="launch-role-teacher" icon={<IconBook />} title={t("Teacher")} line={t("Check reading. See who needs help.")} on={role === "teacher"} onClick={openTeacher} />
+        <RoleCard testId="launch-role-teacher" icon={<IconBook />} big title={t("Teacher")} line={t("Check reading. See who needs help.")} on={role === "teacher"} onClick={openTeacher} />
         <RoleCard testId="launch-role-child" icon={<IconHouse />} title={t("Child and parent")} line={t("Read, speak and practise at home.")} on={role === "child"} onClick={() => setRole("child")} />
         <RoleCard testId="launch-role-school" icon={<IconHare />} title={t("School and district")} line={t("Compare classes and schools.")} on={role === "school"} onClick={() => setRole("school")} />
         <RoleCard testId="launch-manch" icon={<IconMic />} title={manchCardTitle(db.uiLang)} line={manchCardLine(db.uiLang)} on={false} onClick={() => go("#/manch")} />
       </div>
+      {role === null ? <TryIt /> : null}
       {role === "teacher" && editing ? (
         <form className="mt-2 grid gap-2" data-testid="class-setup" onSubmit={(event) => { event.preventDefault(); localStorage.setItem(CLASS_KEY, "1"); setEditing(false); }}>
           <label className="text-[15px] font-semibold">
@@ -190,12 +192,12 @@ function manchCardLine(lang?: string) {
   return "Interviews, pitches and the stage.";
 }
 
-function RoleCard({ testId, icon, title, line, on, onClick }: { testId: string; icon: ReactNode; title: string; line: string; on: boolean; onClick: () => void }) {
+function RoleCard({ big, testId, icon, title, line, on, onClick }: { big?: boolean; testId: string; icon: ReactNode; title: string; line: string; on: boolean; onClick: () => void }) {
   return (
-    <button type="button" data-testid={testId} aria-pressed={on} onClick={onClick} className={`tap flex items-start gap-2 rounded-[10px] border-[1.5px] p-2 text-left ${on ? "border-indigo bg-indigo/5" : "border-indigo"}`}>
+    <button type="button" data-testid={testId} aria-pressed={on} onClick={onClick} className={`tap flex items-start gap-2 rounded-[10px] border-[1.5px] text-left ${big ? "py-6 px-3 md:col-span-3" : "p-2"} ${on ? "border-indigo bg-indigo/5" : "border-indigo"}`}>
       <span className="text-indigo">{icon}</span>
       <span>
-        <span className="block text-[18px] font-semibold text-indigo">{title}</span>
+        <span className={`block font-semibold text-indigo ${big ? "text-[28px]" : "text-[18px]"}`}>{title}</span>
         <span className="block text-[15px] leading-snug">{line}</span>
       </span>
     </button>
