@@ -137,7 +137,16 @@ export function Dashboard() {
       <Top title={t("Class {c}", { c: "3B" })} onBack={() => go("#/")} />
       <div className="grid gap-3 pl-14 pr-4 pt-3">
         <LangSwitch />
-        <CommandBar onCommand={(cmd) => run(cmd)} />
+        <CommandBar
+          onCommand={(cmd) => run(cmd)}
+          onUndo={() => {
+            setBelow(null);
+            setFilterOn(false);
+            setWeakOnly(false);
+            setNextFor(null);
+            setNotice("");
+          }}
+        />
       </div>
       <div className="grid gap-5 pl-14 pr-4 py-4">
         <section>

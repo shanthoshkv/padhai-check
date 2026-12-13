@@ -220,6 +220,32 @@ export function parseCommand(raw: string, students: Student[]): ParsedCommand {
   return { classId: ready || matched.length ? classId ?? "3b" : classId, level, students: matched, ready };
 }
 
+const COMMAND_WORDS = new Set(["mark", "absent", "open", "show", "next", "weak", "practice", "practise", "below", "read", "filter", "make", "start", "child", "who", "what"]);
+
+/** Replace a misheard name token with the closest student name. */
+export function correctNames(raw: string, students: Student[]): string {
+  if (!raw.trim() || !students.length) return raw;
+  const tokens = commandTokens(raw).filter((token) => token.roman && !STOP.has(token.roman) && !COMMAND_WORDS.has(token.roman) && !isLevelToken(token) && !/^[0-9]/.test(token.roman));
+  let out = raw;
+  for (const token of tokens) {
+    let best = 99;
+    let name = "";
+    for (const student of students) {
+      for (const alias of student.aliases) {
+        const aliasRoman = romanize(alias);
+        const dist = token.roman === aliasRoman || token.raw === alias ? 0 : token.roman.length >= 3 && aliasRoman.length >= 3 ? levenshtein(token.roman, aliasRoman) : 99;
+        if (dist < best) {
+          best = dist;
+          name = student.name;
+        }
+      }
+    }
+    const close = best === 1 || (best === 2 && token.roman.length >= 5);
+    if (close && name) out = out.replace(token.raw, name);
+  }
+  return out;
+}
+
 const ADD_WORDS = new Set(["add", "adda", "join", "new", "sere", "serisi", "jodo", "joda"]);
 const LANG_WORDS = new Set(["kannada", "kanada", "hindi", "hind", "english", "angrezi", "angrez", "tamil", "telugu", "marathi"]);
 

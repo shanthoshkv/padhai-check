@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { alignReading, tokenizePassage } from "./score/align";
 import { UI_LANGS, useT } from "./i18n";
+import { holdTalk } from "./speech/stt";
 import { useStore } from "./store";
 import type { AlignedToken, Lang, VariantPair, Word } from "./types";
 
@@ -115,6 +116,31 @@ export function BigButton({
   );
 }
 
+type FlowApi = { begin: () => void; end: () => void };
+const flowOwners: FlowApi[] = [];
+let flowKeys = false;
+let spaceDown = false;
+
+function bindFlowKeys() {
+  if (flowKeys || typeof window === "undefined") return;
+  flowKeys = true;
+  window.addEventListener("keydown", (event) => {
+    if (event.code !== "Space" || event.repeat || spaceDown) return;
+    const el = event.target as HTMLElement | null;
+    if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+    const top = flowOwners[flowOwners.length - 1];
+    if (!top) return;
+    event.preventDefault();
+    spaceDown = true;
+    top.begin();
+  });
+  window.addEventListener("keyup", (event) => {
+    if (event.code !== "Space" || !spaceDown) return;
+    spaceDown = false;
+    flowOwners[flowOwners.length - 1]?.end();
+  });
+}
+
 export function WisprField({
   value,
   onChange,
@@ -128,19 +154,104 @@ export function WisprField({
   testId?: string;
   autoFocus?: boolean;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const session = useRef<{ stop: () => string } | null>(null);
+  const pending = useRef<Promise<unknown> | null>(null);
+  const bars = useRef<number[]>(Array(28).fill(0));
+  const [live, setLive] = useState(false);
+  const [hint, setHint] = useState(() => localStorage.getItem("padhai-flow-hint") !== "1");
+  const [, paint] = useState(0);
+
+  function finish() {
+    const talk = session.current;
+    session.current = null;
+    setLive(false);
+    if (!talk) return;
+    const heard = talk.stop();
+    if (!heard) return;
+    const prev = valueRef.current.trim();
+    onChangeRef.current(prev ? `${prev} ${heard}` : heard);
+    localStorage.setItem("padhai-flow-hint", "1");
+    setHint(false);
+  }
+
+  function begin() {
+    if (session.current || pending.current) return;
+    setLive(true);
+    const job = holdTalk(lang, (level) => {
+      bars.current = [...bars.current.slice(1), level];
+      paint((n) => n + 1);
+    }).then((talk) => {
+      session.current = talk;
+    }).catch(() => setLive(false));
+    pending.current = job.finally(() => {
+      pending.current = null;
+    });
+  }
+
+  function end() {
+    const job = pending.current;
+    if (job) void job.then(() => finish());
+    else finish();
+  }
+
+  const api = useRef<FlowApi>({ begin, end });
+  api.current.begin = begin;
+  api.current.end = end;
+
   useEffect(() => {
     if (autoFocus) ref.current?.focus({ preventScroll: true });
   }, [autoFocus]);
+  useEffect(() => {
+    bindFlowKeys();
+    const mine = api.current;
+    flowOwners.push(mine);
+    return () => {
+      const index = flowOwners.indexOf(mine);
+      if (index >= 0) flowOwners.splice(index, 1);
+    };
+  }, []);
+
   return (
     <label className="block">
-      <span className="flex items-center gap-1 text-[16px] font-semibold text-indigo">
-        <span className="h-5 w-5 [&>svg]:h-5 [&>svg]:w-5">
-          <IconMic />
-        </span>
+      <span className="flex items-center gap-2 text-[16px] font-semibold text-indigo">
+        <button
+          type="button"
+          className="tap inline-flex h-12 w-12 items-center justify-center rounded-full bg-indigo text-chalk"
+          aria-label={t("Hold to talk")}
+          data-testid={`${testId}-mic`}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            begin();
+          }}
+          onPointerUp={end}
+          onPointerCancel={end}
+        >
+          <span className="h-5 w-5 [&>svg]:h-5 [&>svg]:w-5">
+            <IconMic />
+          </span>
+        </button>
         {t("Say or type it")}
       </span>
+      {hint ? (
+        <button
+          type="button"
+          className="mt-1 text-left text-[15px] text-indigo underline"
+          onClick={() => {
+            localStorage.setItem("padhai-flow-hint", "1");
+            setHint(false);
+            ref.current?.focus();
+          }}
+        >
+          {t("Use Wispr Flow: click here, hold your hotkey, speak")}
+        </button>
+      ) : null}
       <textarea
         ref={ref}
         data-testid={testId}
@@ -150,6 +261,13 @@ export function WisprField({
         onChange={(event) => onChange(event.target.value)}
         className="mt-1 w-full resize-y rounded-[10px] border-[1.5px] border-indigo bg-white px-3 py-2 text-[19px] leading-snug text-ink placeholder:text-ink/60"
       />
+      {live ? (
+        <div className="fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-end gap-0.5 rounded-full bg-indigo px-4 py-3" data-testid="flow-pill" aria-hidden="true">
+          {bars.current.map((level, index) => (
+            <span key={index} className="w-1 rounded-full bg-chalk" style={{ height: `${6 + Math.min(28, level * 180)}px` }} />
+          ))}
+        </div>
+      ) : null}
     </label>
   );
 }

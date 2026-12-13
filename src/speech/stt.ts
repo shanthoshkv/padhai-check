@@ -243,6 +243,30 @@ export async function startLive(lang: Lang, onWords: (words: Word[]) => void, au
   };
 }
 
+/** Hold-to-talk. `stop` returns the transcript. `onRms` is the live capture level. */
+export async function holdTalk(lang: Lang, onRms: (level: number) => void): Promise<{ stop: () => string }> {
+  const ear = await openEar();
+  let text = "";
+  const timer = window.setInterval(() => onRms(ear.frames.at(-1)?.rms ?? 0), 50);
+  let handle: { stop: () => void } | null = null;
+  try {
+    handle = startWebSpeech(lang, (words) => {
+      text = `${text} ${words.map((word) => word.text).join(" ")}`.trim();
+    });
+  } catch {
+    handle = null;
+  }
+  return {
+    stop() {
+      window.clearInterval(timer);
+      handle?.stop();
+      ear.stop();
+      onRms(0);
+      return text.trim();
+    },
+  };
+}
+
 export function listenOnce(lang: Lang, ms = 6000): Promise<string> {
   return new Promise((resolve) => {
     let text = "";

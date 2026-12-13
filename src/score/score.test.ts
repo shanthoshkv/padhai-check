@@ -7,7 +7,7 @@ import { listenSeconds } from "../types";
 import { alignReading, tokenizePassage } from "./align";
 import { aserLevel } from "./aser";
 import { heatmap, needLine, whoNeedsMe } from "./classview";
-import { parseAddStudent, parseCommand, parseDiagnosis, parseTeacherCommand, parseVisit, romanize } from "./commands";
+import { correctNames, parseAddStudent, parseCommand, parseDiagnosis, parseTeacherCommand, parseVisit, romanize } from "./commands";
 import { synthesize } from "./demos";
 import { applyOverride, scoreReading } from "./diagnose";
 import { fold, wordsMatch } from "./normalize";
@@ -307,6 +307,9 @@ describe("teacher voice, heatmap, ASER", () => {
     const hai = parseTeacherCommand("Meera absent hai", STUDENTS);
     expect(hai?.kind === "absent" && hai.student.id).toBe("meera");
     expect(parseTeacherCommand("hello", STUDENTS)).toBeNull();
+    const heard = correctNames("mark Rabi absent", STUDENTS);
+    expect(heard).toContain("ರವಿ");
+    expect(parseTeacherCommand(heard, STUDENTS)?.kind).toBe("absent");
   });
   it("parses filter, practice, read-next and open commands", () => {
     const t = (s: string) => parseTeacherCommand(s, STUDENTS);

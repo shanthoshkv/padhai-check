@@ -48,5 +48,8 @@ export default {
   "Home": { hi: "घर", kn: "ಮನೆ" },
   "Numbers": { hi: "अंक", kn: "ಸಂಖ್ಯೆಗಳು" },
   "Mela": { hi: "मेला", kn: "ಮೇಳ" },
-  "India": { hi: "भारत", kn: "ಭಾರತ" },
+  "India": { hi: "भारत", kn: "ಭಾರत" },
+  "Use Wispr Flow: click here, hold your hotkey, speak": { hi: "Wispr Flow: यहाँ दबाएँ, कुंजी दबाकर रखें, बोलें", kn: "Wispr Flow: ಇಲ್ಲಿ ಒತ್ತಿ, ಕೀ ಹಿಡಿದು, ಮಾತನಾಡಿ" },
+  "Hold to talk": { hi: "बोलने के लिए दबाकर रखें", kn: "ಮಾತನಾಡಲು ಒತ್ತಿ ಹಿಡಿಯಿರಿ" },
+  "Undo": { hi: "वापस लें", kn: "ಹಿಂದಕ್ಕೆ" },
 } as Record<string, { hi: string; kn: string }>;
