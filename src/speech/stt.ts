@@ -1,5 +1,5 @@
 import type { Lang, Word } from "../types";
-import { SPEECH_TAG } from "../langs";
+import { speechTag } from "../langs";
 import { saveClip } from "./audioStore";
 import { openEar, pitchRose, voicedBursts, type EarFrame } from "./capture";
 import { encodeWav } from "./wav";
@@ -13,7 +13,7 @@ import { encodeWav } from "./wav";
  *   If that call fails, the Web Speech words are kept.
  */
 
-const TAG = SPEECH_TAG;
+
 
 export function indianEngineConfigured(): boolean {
   return Boolean(import.meta.env.VITE_STT_URL);
@@ -64,11 +64,11 @@ export function playDemo(words: Word[], onWord: (word: Word) => void, onDone: ()
   };
 }
 
-export function startWebSpeech(lang: Lang, onWords: (words: Word[]) => void, onInterim?: (text: string[]) => void): { stop: () => void } {
+export function startWebSpeech(lang: string, onWords: (words: Word[]) => void, onInterim?: (text: string[]) => void): { stop: () => void } {
   const Ctor = recognitionCtor();
   if (!Ctor) throw new Error("no-speech");
   const rec = new Ctor();
-  rec.lang = TAG[lang];
+  rec.lang = speechTag(lang);
   rec.continuous = true;
   rec.interimResults = true;
   const origin = performance.now();
@@ -244,7 +244,8 @@ export async function startLive(lang: Lang, onWords: (words: Word[]) => void, au
 }
 
 /** Hold-to-talk. `stop` returns the transcript. `onRms` is the live capture level. */
-export async function holdTalk(lang: Lang, onRms: (level: number) => void): Promise<{ stop: () => string }> {
+export async function holdTalk(lang: string, onRms: (level: number) => void): Promise<{ stop: () => string }> {
+  window.speechSynthesis?.cancel();
   const ear = await openEar();
   let text = "";
   const timer = window.setInterval(() => onRms(ear.frames.at(-1)?.rms ?? 0), 50);
@@ -267,7 +268,7 @@ export async function holdTalk(lang: Lang, onRms: (level: number) => void): Prom
   };
 }
 
-export function listenOnce(lang: Lang, ms = 6000): Promise<string> {
+export function listenOnce(lang: string, ms = 6000): Promise<string> {
   return new Promise((resolve) => {
     let text = "";
     let handle: { stop: () => void } | null = null;

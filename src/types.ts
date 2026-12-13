@@ -115,6 +115,8 @@ export interface Attempt {
   diagnosisLocked?: boolean;
   /** Teacher reviewed every word by ear; alignment teacherStatus values are labels. */
   reviewed?: boolean;
+  /** One-listen pass. Does not mean every word was checked. */
+  quickChecked?: boolean;
   /** Retell comprehension: fraction of key words covered (0-1). */
   retell?: number;
   /** Expression summary. The frame track is not stored. */
@@ -194,7 +196,7 @@ export interface DB {
   absences: Visit[];
   practices: PracticeRecord[];
   meta?: ClassMeta;
-  uiLang?: "en" | "hi" | "kn";
+  uiLang?: UiLang;
   cards?: SrsCard[];
   prepLog?: PrepLog[];
   /** Speaking measures only. Audio lives in IndexedDB. */
@@ -202,6 +204,12 @@ export interface DB {
   speakConsent?: boolean;
   speakStreak?: { day: string; n: number };
 }
+
+/** Screen language. English is the default. Hindi and Kannada ship in the main dictionary. The other codes load src/locales/<code>.json. */
+export type UiLang =
+  | "en" | "ta" | "hi" | "kn" | "te" | "mr"
+  | "bn" | "gu" | "ml" | "pa" | "or" | "as" | "ur"
+  | "kok" | "ne" | "sa" | "sd" | "ks" | "doi" | "mni" | "brx" | "sat" | "mai";
 
 export interface SpeakTurn {
   id: string;

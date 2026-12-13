@@ -22,6 +22,10 @@ export type Route =
   | { name: "numeracy" }
   | { name: "prep" }
   | { name: "speak" }
+  | { name: "listen" }
+  | { name: "mats" }
+  | { name: "news" }
+  | { name: "friday" }
   | { name: "tour" };
 
 export function parseHash(hash: string): Route {
@@ -49,6 +53,10 @@ export function parseHash(hash: string): Route {
   if (parts[0] === "numeracy") return { name: "numeracy" };
   if (parts[0] === "prep") return { name: "prep" };
   if (parts[0] === "speak") return { name: "speak" };
+  if (parts[0] === "listen") return { name: "listen" };
+  if (parts[0] === "mats") return { name: "mats" };
+  if (parts[0] === "news") return { name: "news" };
+  if (parts[0] === "friday") return { name: "friday" };
   if (parts[0] === "tour") return { name: "tour" };
   return { name: "launch" };
 }

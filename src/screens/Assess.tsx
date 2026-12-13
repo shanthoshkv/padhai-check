@@ -4,6 +4,8 @@ import { go, queryOf } from "../router";
 import { tokenizePassage } from "../score/align";
 import { CommandBar } from "../commandbar";
 import { bulkHash, bulkNext, bulkProgress } from "../score/bulk";
+import { dayHash, pickToday } from "../score/pick";
+import { dayKey } from "../score/habit";
 import { visitedToday } from "../score/classview";
 import { parseCommand } from "../score/commands";
 import { commandRoute } from "../score/dispatch";
@@ -18,7 +20,7 @@ import { indianEngineConfigured, listenOnce, playDemo, startLive } from "../spee
 import { retellScore } from "../score/retell";
 import { speak } from "../speech/tts";
 import { addAttempt } from "../storage";
-import { useT } from "../i18n";
+import { addStrings, useT } from "../i18n";
 import { useStore } from "../store";
 import type { Attempt, Diagnosis, Level, Passage, Student, Word } from "../types";
 import { BENCHMARK, LEVEL_NAME, listenSeconds } from "../types";
@@ -32,7 +34,7 @@ const DEMOS: { id: DemoKind; label: string; note: string }[] = [
   { id: "noisy", label: "Noisy room", note: "Too loud, then unclear audio" },
 ];
 
-type Step = "command" | "pick" | "noise" | "read" | "question" | "retell" | "child";
+type Step = "command" | "handoff" | "pick" | "noise" | "read" | "question" | "retell" | "child";
 
 function bestSkill(attempt: Attempt, level: Level): Diagnosis {
   const punct = attempt.punctuation.total ? attempt.punctuation.hit / attempt.punctuation.total : 1;
@@ -76,7 +78,13 @@ export function Assess() {
   const chosen = homeStudent ?? db.students.find((student) => student.id === queryOf(location.hash).get("student")) ?? null;
   const bulkIndex = queryOf(location.hash).get("bulk") === "1" ? Number(queryOf(location.hash).get("i") ?? 0) : -1;
   const bulk = bulkIndex >= 0;
-  const [step, setStep] = useState<Step>(chosen ? (db.demoMode && !bulk ? "pick" : "noise") : "command");
+  const dayOn = queryOf(location.hash).get("day") === "1";
+  const dayIndex = dayOn ? Number(queryOf(location.hash).get("i") ?? 0) : -1;
+  const five = dayOn ? pickToday(db, dayKey()) : [];
+  useEffect(() => {
+    if (dayOn) void import("../strings/day").then((m) => addStrings(m.default));
+  }, [dayOn]);
+  const [step, setStep] = useState<Step>(dayOn ? "handoff" : chosen ? (db.demoMode && !bulk ? "pick" : "noise") : "command");
   const [text, setText] = useState("");
   const [demo, setDemo] = useState<DemoKind | "live">(db.demoMode ? "strong" : "live");
   const [pickedStudent, setPickedStudent] = useState<string | null>(chosen?.id ?? null);
@@ -130,7 +138,11 @@ export function Assess() {
     const n = bulkNext(db.students, absentToday, bulkIndex);
     go(n < 0 ? "#/class" : bulkHash(db.students, n));
   }
-  const progress = bulk ? bulkProgress(db.students, absentToday, bulkIndex) : null;
+  function nextInDay() {
+    const n = dayIndex + 1;
+    go(n >= five.length ? "#/class" : dayHash(five, n));
+  }
+  const progress = bulk ? bulkProgress(db.students, absentToday, bulkIndex) : dayOn ? { done: dayIndex, total: five.length } : null;
 
   function begin(nextStudent: Student, nextLevel: Level) {
     setPickedStudent(nextStudent.id);
@@ -420,7 +432,7 @@ export function Assess() {
 
   // Bulk mode: move on to the next child a few seconds after a good result is saved.
   useEffect(() => {
-    if (!bulk || step !== "child" || !attempt || attempt.unclear) return;
+    if (dayOn || !bulk || step !== "child" || !attempt || attempt.unclear) return;
     const timer = window.setTimeout(nextInBulk, 9000);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -434,14 +446,24 @@ export function Assess() {
             {t("{d} of {n} done", { d: progress.done + (step === "child" && attempt && !attempt.unclear ? 1 : 0), n: progress.total })}
           </span>
           <span className="flex gap-2">
-            <button type="button" className="tap rounded-[10px] border border-chalk px-3 text-[16px]" onClick={nextInBulk}>
+            <button type="button" className="tap rounded-[10px] border border-chalk px-3 text-[16px]" onClick={dayOn ? nextInDay : nextInBulk}>
               {step === "child" ? t("Next child") : t("Skip")}
             </button>
             <button type="button" className="tap rounded-[10px] border border-chalk px-3 text-[16px]" onClick={() => go("#/class")}>
-              {t("Stop")}
+              {dayOn ? t("Stop for now") : t("Stop")}
             </button>
           </span>
         </div>
+      ) : null}
+      {step === "handoff" && student ? (
+        <section className="grid gap-4 px-4 py-10 text-center" data-testid="handoff">
+          <p className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-indigo text-[32px] font-bold text-chalk" aria-hidden>
+            {student.name.slice(0, 2)}
+          </p>
+          <h2 className="text-[40px] font-bold leading-tight" lang={student.lang}>{student.name}</h2>
+          <p className="text-[22px]">{t("Pass the phone to {n}", { n: student.name })}</p>
+          <BigButton testId="handoff-start" onClick={() => setStep(db.demoMode ? "pick" : "noise")}>{t("Start")}</BigButton>
+        </section>
       ) : null}
       {step === "command" ? (
         <>
@@ -650,6 +672,7 @@ export function Assess() {
           student={student}
           passage={passage}
           home={Boolean(homeStudent)}
+          quiet={dayOn}
           attempts={db.attempts}
           approx={!(db.demoMode && demo !== "live") && !indianEngineConfigured()}
           grade={passage?.grade ?? db.meta?.grade ?? 1}
@@ -740,6 +763,7 @@ function ChildResult({
   student,
   passage,
   home,
+  quiet,
   attempts,
   approx,
   grade,
@@ -749,6 +773,7 @@ function ChildResult({
   student: Student;
   passage: Passage | undefined;
   home: boolean;
+  quiet: boolean;
   attempts: Attempt[];
   approx: boolean;
   grade: number;
@@ -781,21 +806,23 @@ function ChildResult({
             {unclearSpeech(student.lang)}
           </p>
           <SpeakerButton onClick={() => void speak(unclearSpeech(student.lang), student.lang)} />
-          <BigButton onClick={() => go(home ? `#/home/${student.id}` : location.hash.includes("bulk=1") ? location.hash : "#/test")}>{t("Try again")}</BigButton>
+          <BigButton onClick={() => go(home ? `#/home/${student.id}` : location.hash.includes("bulk=1") || location.hash.includes("day=1") ? location.hash : "#/test")}>{t("Try again")}</BigButton>
         </>
       ) : (
         <>
-          {grade <= 2 ? <YoungPicture /> : null}
-          <h2 className={`text-[32px] font-bold leading-tight ${cheer ? "level-up" : ""}`} aria-live="polite">
-            {t(LEVEL_NAME[attempt.levelAssigned])} · {t("Next step")}
-          </h2>
-          {cheer ? <p className="text-[22px] font-bold text-leaf">{t("Level up")}</p> : null}
+          {grade <= 2 && !quiet ? <YoungPicture /> : null}
+          {quiet ? null : (
+            <h2 className={`text-[32px] font-bold leading-tight ${cheer ? "level-up" : ""}`} aria-live="polite">
+              {t(LEVEL_NAME[attempt.levelAssigned])} · {t("Next step")}
+            </h2>
+          )}
+          {cheer && !quiet ? <p className="text-[22px] font-bold text-leaf">{t("Level up")}</p> : null}
           <p className="text-[26px] font-bold leading-snug" lang={student.lang} data-testid="praise">{line}</p>
           <SpeakerButton onClick={() => void speak(line, student.lang)} />
           <BigButton tone="paper" onClick={() => go(`#/practice/${student.id}?mode=${attempt.diagnosis ?? "decoding"}`)}>
             {practiseStops ? t("Practise the stops") : t("Practise {w}", { w: attempt.practiceWord })}
           </BigButton>
-          <details className="rounded-[10px] border border-rule bg-white p-3">
+          {quiet ? null : <details className="rounded-[10px] border border-rule bg-white p-3">
             <summary className="cursor-pointer text-[18px] font-semibold">{t("More")}</summary>
             <p className="mt-2 text-[18px]">{t("Grade {n} target: {x} WCPM", { n: grade, x: target.wcpm })}</p>
             <div className="mt-2 grid gap-3">
@@ -823,8 +850,8 @@ function ChildResult({
             ) : (
               <BigButton testId="open-card" onClick={() => go(`#/result/${attempt.id}`)}>{t("Teacher card")}</BigButton>
             )}
-          </details>
-          {home ? (
+          </details>}
+          {home && !quiet ? (
             <div className="rounded-[4px] bg-indigo px-4 py-5 text-chalk" data-testid="parent-line">
               <p className="text-[64px] font-bold leading-none">{stats.words}</p>
               <p className="mt-1 text-[28px] font-semibold">{stats.delta >= 0 ? `+${stats.delta}` : stats.delta}</p>

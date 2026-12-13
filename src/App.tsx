@@ -5,7 +5,6 @@ import { Dashboard } from "./screens/Dashboard";
 import { Launch } from "./screens/Launch";
 import { useT } from "./i18n";
 import { StatusBadge } from "./status";
-import { Tour } from "./tour";
 import { IconBook, IconHare, IconHouse } from "./ui";
 
 // Launch, Dashboard and Assess stay eager. Every other screen is a lazy chunk so the main file stays within 360 kB.
@@ -29,6 +28,11 @@ const Self = lazy(() => import("./screens/Self").then((m) => ({ default: m.Self 
 const Numeracy = lazy(() => import("./screens/Numeracy").then((m) => ({ default: m.Numeracy })));
 const Prep = lazy(() => import("./screens/Prep").then((m) => ({ default: m.Prep })));
 const Speak = lazy(() => import("./screens/Speak").then((m) => ({ default: m.Speak })));
+const Tour = lazy(() => import("./tour").then((m) => ({ default: m.Tour })));
+const Listen = lazy(() => import("./screens/Listen").then((m) => ({ default: m.Listen })));
+const Mats = lazy(() => import("./screens/Mats").then((m) => ({ default: m.Mats })));
+const News = lazy(() => import("./screens/News").then((m) => ({ default: m.News })));
+const Friday = lazy(() => import("./screens/Friday").then((m) => ({ default: m.Friday })));
 
 /** Office screens are used on a laptop or tablet, so they get a wide page and no phone nav. */
 const WIDE: Route["name"][] = ["school", "district", "curriculum", "benchmark", "india", "mela"];
@@ -82,11 +86,15 @@ export function App() {
   else if (route.name === "numeracy") screen = <Numeracy />;
   else if (route.name === "prep") screen = <Prep />;
   else if (route.name === "speak") screen = <Speak />;
+  else if (route.name === "listen") screen = <Listen />;
+  else if (route.name === "mats") screen = <Mats />;
+  else if (route.name === "news") screen = <News />;
+  else if (route.name === "friday") screen = <Friday />;
 
   return (
     <div className="min-h-screen bg-paper text-ink" lang={lang}>
       <StatusBadge />
-      <Tour route={route} />
+      <Suspense fallback={null}><Tour route={route} /></Suspense>
       <div key={generation} className={`mx-auto min-h-screen w-full border-x border-rule notebook ${hideNav ? "" : "pb-24"}`}>
         <Suspense fallback={<p className="p-6 text-[18px]">…</p>}>{screen}</Suspense>
       </div>

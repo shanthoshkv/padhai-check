@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { CommandBar } from "../commandbar";
 import { bulkFirst, bulkHash } from "../score/bulk";
+const FiveToday = lazy(() => import("./FiveToday").then((m) => ({ default: m.FiveToday })));
 import { commandRoute } from "../score/dispatch";
 import { heatmap, trend, visitedToday, whoNeedsMe } from "../score/classview";
 import { ASER_LEVELS, nipunTarget, aserLevel, aserLine, type AserLevel } from "../score/aser";
@@ -149,6 +150,7 @@ export function Dashboard() {
         />
       </div>
       <div className="grid gap-5 pl-14 pr-4 py-4">
+        <Suspense fallback={null}><FiveToday /></Suspense>
         <section>
           <h2 className="text-[26px] font-bold text-indigo">{t("Who needs me today")}</h2>
           <p className="mt-1 text-[17px]" data-testid="who-needs-line">

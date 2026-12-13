@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "./i18n";
+import { SPEECH_TAG } from "./langs";
+import { speak } from "./speech/tts";
 import { correctNames, parseTeacherCommand, type TeacherCommand } from "./score/commands";
 import { commandLabel } from "./score/dispatch";
 import { useStore } from "./store";
@@ -10,7 +12,7 @@ const SAFE = new Set<TeacherCommand["kind"]>(["open", "filter", "next", "weak"])
 /** Say-or-type teacher commands. Open and filter run at once (Undo). Data changes wait for ✓. */
 export function CommandBar({ onCommand, onUndo }: { onCommand: (cmd: TeacherCommand, text: string) => void; onUndo?: () => void }) {
   const { db } = useStore();
-  const { t } = useT();
+  const { t, lang } = useT();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [undo, setUndo] = useState<{ kind: TeacherCommand["kind"]; tpl: string; vars: Record<string, string> } | null>(null);
@@ -28,9 +30,10 @@ export function CommandBar({ onCommand, onUndo }: { onCommand: (cmd: TeacherComm
     ran.current = text;
     const label = commandLabel(cmd);
     onCommandRef.current(cmd, text);
+    if (lang in SPEECH_TAG) void speak(t(label[0], label[1]), lang);
     setUndo({ kind: cmd.kind, tpl: label[0], vars: label[1] });
     setText("");
-  }, [cmd, text]);
+  }, [cmd, text, lang, t]);
   if (!open)
     return (
       <div className="grid gap-2">
