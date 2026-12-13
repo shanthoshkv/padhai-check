@@ -24,6 +24,7 @@ const HUBS = {
     ["#/numeracy", "Numbers check", "launch-numeracy"],
     ["#/practice", "Word practice", ""],
     ["#/prep", "Exam practice", ""],
+    ["#/speak", "Speak", "launch-speak"],
   ],
   school: [
     ["#/school", "I'm the head teacher", "launch-school"],

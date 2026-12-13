@@ -34,6 +34,7 @@ Everything runs in the browser. There is no server and no API key, and the class
 - **Story library:** 24 short original stories (four ASER levels in each of six languages), each with a comprehension question.
 - **Self check:** adult learners (ULLAS-style), students and professionals check their own reading speed and accuracy.
 - **Numeracy:** spoken number questions, scored from what the child says.
+- **Speak (beta):** picture talk, retell, show and tell, role play, one minute, and a debate card. One praise and one tip. Grades 1–3 see no numbers.
 
 **Head teacher, district, state**
 - **School roll-up:** classes in one school, with a UDISE+ style school code.

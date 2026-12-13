@@ -400,7 +400,11 @@ const D: Record<string, { hi: string; kn: string }> = {
 };
 
 // Per-feature string files (src/strings/*.ts, each `export default { "English": { hi, kn } }`) merge into D.
-for (const extra of Object.values(import.meta.glob<Record<string, { hi: string; kn: string }>>("./strings/*.ts", { eager: true, import: "default" }))) Object.assign(D, extra);
+for (const extra of Object.values(import.meta.glob<Record<string, { hi: string; kn: string }>>(["./strings/*.ts", "!./strings/speak.ts"], { eager: true, import: "default" }))) Object.assign(D, extra);
+
+export function addStrings(extra: Record<string, { hi: string; kn: string }>) {
+  Object.assign(D, extra);
+}
 
 const fill = (s: string, v?: Record<string, string | number>) =>
   v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s;

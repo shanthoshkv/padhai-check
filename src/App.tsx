@@ -28,6 +28,7 @@ const Mela = lazy(() => import("./screens/Mela").then((m) => ({ default: m.Mela 
 const Self = lazy(() => import("./screens/Self").then((m) => ({ default: m.Self })));
 const Numeracy = lazy(() => import("./screens/Numeracy").then((m) => ({ default: m.Numeracy })));
 const Prep = lazy(() => import("./screens/Prep").then((m) => ({ default: m.Prep })));
+const Speak = lazy(() => import("./screens/Speak").then((m) => ({ default: m.Speak })));
 
 /** Office screens are used on a laptop or tablet, so they get a wide page and no phone nav. */
 const WIDE: Route["name"][] = ["school", "district", "curriculum", "benchmark", "india", "mela"];
@@ -56,7 +57,7 @@ export function App() {
   const [hub, setHub] = useState<null | "teacher" | "child" | "school">(null);
   const wide = WIDE.includes(route.name);
   const hideNav =
-    wide || route.name === "launch" || route.name === "test" || route.name === "home" || route.name === "homeStudent" || route.name === "parent" || route.name === "self" || route.name === "numeracy" || childPractice;
+    wide || route.name === "launch" || route.name === "test" || route.name === "home" || route.name === "homeStudent" || route.name === "parent" || route.name === "self" || route.name === "numeracy" || route.name === "speak" || childPractice;
 
   let screen = <Launch />;
   if (route.name === "class") screen = <Dashboard />;
@@ -80,6 +81,7 @@ export function App() {
   else if (route.name === "self") screen = <Self />;
   else if (route.name === "numeracy") screen = <Numeracy />;
   else if (route.name === "prep") screen = <Prep />;
+  else if (route.name === "speak") screen = <Speak />;
 
   return (
     <div className="min-h-screen bg-paper text-ink" lang={lang}>
@@ -118,7 +120,7 @@ export function App() {
 
 const HUBS = {
   teacher: [["#/class", "Class"], ["#/test", "Check"], ["#/practice", "Practice"], ["#/report", "Report"], ["#/content", "Passages"], ["#/curriculum", "Curriculum"], ["#/benchmark", "Accuracy check"], ["#/prep", "Exam practice"]],
-  child: [["#/home", "Home"], ["#/self", "Check my own reading"], ["#/numeracy", "Numbers"], ["#/practice", "Practice"]],
+  child: [["#/home", "Home"], ["#/self", "Check my own reading"], ["#/numeracy", "Numbers"], ["#/practice", "Practice"], ["#/speak", "Speak"]],
   school: [["#/school", "I'm the head teacher"], ["#/district", "Block / district office"], ["#/india", "India"], ["#/mela", "Mela"]],
 } as const;
 

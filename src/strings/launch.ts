@@ -7,4 +7,5 @@ export default {
   "Save class": { hi: "कक्षा सहेजें", kn: "ತರಗತಿ ಉಳಿಸಿ" },
   "Settings": { hi: "सेटिंग", kn: "ಸೆಟ್ಟಿಂಗ್" },
   "Are you sure you want to reset the demo class?": { hi: "क्या डेमो कक्षा फिर से शुरू करें?", kn: "ಡೆಮೊ ತರಗತಿಯನ್ನು ಮರುಹೊಂದಿಸಬೇಕೇ?" },
+  "Speak": { hi: "बोलना", kn: "ಮಾತು" },
 } as Record<string, { hi: string; kn: string }>;

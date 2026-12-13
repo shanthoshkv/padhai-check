@@ -1,0 +1,204 @@
+import { useRef, useState } from "react";
+import { promptsFor, type SpeakKind, type SpeakPrompt } from "../content/speak";
+import { addStrings, useT } from "../i18n";
+import pack from "../strings/speak";
+
+addStrings(pack);
+import { go } from "../router";
+import { feedback, measureSpeaking, type SpeakMeasures } from "../score/speaking";
+import { openEar, type EarFrame } from "../speech/capture";
+import { startWebSpeech } from "../speech/stt";
+import { speak } from "../speech/tts";
+import { useStore } from "../store";
+import type { Lang, Passage, Word } from "../types";
+import { BigButton, SpeakerButton, Top } from "../ui";
+
+const LABEL: Record<SpeakKind, string> = {
+  picture: "Picture talk",
+  retell: "Listen and retell",
+  show: "Show and tell",
+  role: "Role play",
+  jam: "Just a minute",
+  debate: "Debate and interview",
+};
+const PARTS = ["Opening", "Reason", "Example", "Closing"] as const;
+
+function uiLine(lang: string): "en" | "hi" | "kn" {
+  return lang === "hi" || lang === "kn" ? lang : "en";
+}
+
+function passageOf(prompt: SpeakPrompt, lang: Lang, text: string): Passage {
+  return { id: prompt.id, lang, level: "story", title: prompt.id, text, questions: [{ prompt: text, keywords: prompt.keys }] };
+}
+
+function Picture({ name }: { name: string }) {
+  const box = { width: 96, height: 96, viewBox: "0 0 96 96", "aria-hidden": true as const };
+  if (name === "sun") return <svg {...box}><circle cx="48" cy="40" r="14" fill="#e6a817" /><path d="M48 8v10M48 62v10M16 40H6M90 40H80M24 16l8 8M72 16l-8 8M24 64l8-8M72 64l-8-8" stroke="#e6a817" strokeWidth="4" /></svg>;
+  if (name === "market") return <svg {...box}><rect x="18" y="40" width="60" height="28" fill="#c46b3a" /><path d="M14 40h68l-8-16H22z" fill="#e6a817" /></svg>;
+  if (name === "school") return <svg {...box}><rect x="22" y="36" width="52" height="36" fill="#3d4a8a" /><path d="M16 36 L48 14 L80 36z" fill="#c46b3a" /></svg>;
+  if (name === "rain") return <svg {...box}><path d="M28 48a16 16 0 0 1 32-8 12 12 0 1 1 4 24H32a12 12 0 0 1-4-16z" fill="#8aa0c8" /><path d="M30 70l-6 12M48 70l-6 12M66 70l-6 12" stroke="#3d4a8a" strokeWidth="3" /></svg>;
+  return <svg {...box}><rect x="16" y="36" width="64" height="24" rx="6" fill="#e6a817" /><circle cx="30" cy="66" r="6" fill="#243" /><circle cx="68" cy="66" r="6" fill="#243" /></svg>;
+}
+
+export function Speak() {
+  const { db } = useStore();
+  const { t, lang } = useT();
+  const ui = uiLine(lang);
+  const grade = db.meta?.grade ?? 3;
+  const speechLang: Lang = db.meta?.readLang ?? (ui === "en" ? "en" : ui);
+  const prompts = promptsFor(grade);
+  const kinds = [...new Set(prompts.map((item) => item.kind))];
+  const [prompt, setPrompt] = useState<SpeakPrompt | null>(null);
+  const [turn, setTurn] = useState(0);
+  const [mode, setMode] = useState<"pick" | "ready" | "talk" | "done">("pick");
+  const [left, setLeft] = useState(0);
+  const [rms, setRms] = useState(0);
+  const [praise, setPraise] = useState("");
+  const [tip, setTip] = useState("");
+  const [url, setUrl] = useState("");
+  const [measures, setMeasures] = useState<SpeakMeasures | null>(null);
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
+  const stopRef = useRef<(() => void) | null>(null);
+  const busy = useRef(false);
+  const bag = useRef<{ words: Word[]; frames: EarFrame[] }>({ words: [], frames: [] });
+
+  function resetBag() {
+    bag.current = { words: [], frames: [] };
+  }
+
+  async function begin() {
+    if (!prompt || mode === "talk" || busy.current) return;
+    busy.current = true;
+    const line = prompt.lines[turn];
+    const heard = prompt.kind === "role" && line ? line[ui] : prompt.text[ui];
+    if (prompt.kind === "role" || turn === 0) await speak(heard, speechLang);
+    setMode("talk");
+    setLeft(prompt.sec);
+    let ear: Awaited<ReturnType<typeof openEar>> | null = null;
+    const words: Word[] = [];
+    try {
+      ear = await openEar();
+    } catch {
+      setPraise("You started");
+      setTip("Say a few words next time");
+      setMode("done");
+      busy.current = false;
+      return;
+    }
+    const chunks: Blob[] = [];
+    let rec: MediaRecorder | null = null;
+    try {
+      rec = new MediaRecorder(ear.stream);
+      rec.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      rec.start();
+    } catch { rec = null; }
+    let handle: { stop: () => void } | null = null;
+    try { handle = startWebSpeech(speechLang, (next) => words.push(...next)); } catch { handle = null; }
+    const started = Date.now();
+    let halted = false;
+    const timer = window.setInterval(() => {
+      setRms(ear?.frames.at(-1)?.rms ?? 0);
+      const remain = prompt.sec - Math.floor((Date.now() - started) / 1000);
+      setLeft(Math.max(0, remain));
+      if (remain <= 0) halt();
+    }, 200);
+    const halt = () => {
+      if (halted) return;
+      halted = true;
+      window.clearInterval(timer);
+      handle?.stop();
+      const finish = (blob: Blob) => {
+        ear?.stop();
+        setRms(0);
+        const nextUrl = URL.createObjectURL(blob);
+        if (url) URL.revokeObjectURL(url);
+        bag.current.words.push(...words);
+        bag.current.frames.push(...(ear?.frames ?? []));
+        const turns = prompt.kind === "role" ? Math.min(3, prompt.lines.length || 1) : 1;
+        if (turn + 1 < turns) {
+          setUrl(nextUrl);
+          setTurn(turn + 1);
+          setMode("ready");
+          busy.current = false;
+          return;
+        }
+        const scored = measureSpeaking({
+          words: bag.current.words,
+          frames: bag.current.frames,
+          lang: speechLang,
+          keys: prompt.keys,
+          targets: prompt.targets,
+          passage: prompt.kind === "retell" ? passageOf(prompt, speechLang, prompt.text[ui]) : undefined,
+        });
+        const note = feedback(scored, grade);
+        setMeasures(scored);
+        setPraise(note.praise);
+        setTip(note.tip);
+        setUrl(nextUrl);
+        setMode("done");
+        busy.current = false;
+      };
+      if (!rec || rec.state === "inactive") finish(new Blob(chunks, { type: "audio/webm" }));
+      else {
+        rec.onstop = () => finish(new Blob(chunks, { type: rec?.mimeType || "audio/webm" }));
+        rec.stop();
+      }
+    };
+    stopRef.current = halt;
+  }
+
+  const text = prompt ? prompt.text[ui] : "";
+  const appLine = prompt?.lines[turn]?.[ui];
+
+  return (
+    <main data-testid="speak-screen">
+      <Top title="Speaking (beta)" onBack={() => go("#/")} />
+      <div className="grid gap-4 pl-14 pr-4 py-4">
+        {mode === "pick" ? kinds.map((kind) => (
+          <button key={kind} type="button" className="tap rounded-[10px] border-[1.5px] border-indigo px-3 text-left text-[18px] font-semibold text-indigo" onClick={() => { setPrompt(prompts.find((item) => item.kind === kind) ?? null); resetBag(); setTurn(0); setMode("ready"); }}>
+            {t(LABEL[kind])}
+          </button>
+        )) : null}
+        {prompt && mode !== "pick" ? (
+          <>
+            {prompt.picture ? <Picture name={prompt.picture} /> : null}
+            <h2 className="text-[18px] font-semibold">{t(LABEL[prompt.kind])}</h2>
+            <p className="text-[16px]">{text}</p>
+            {prompt.kind === "role" ? <p className="text-[16px]">{t("Turn {n} of 3", { n: turn + 1 })} · {t("App says")}: {appLine}</p> : null}
+            {mode === "ready" ? <SpeakerButton onClick={() => void speak(prompt.kind === "role" && appLine ? appLine : text, speechLang)} /> : null}
+            {mode === "talk" ? (
+              <div>
+                <div className="h-4 rounded bg-indigo/20"><div className="h-4 rounded bg-indigo" style={{ width: `${Math.min(100, rms * 400)}%` }} /></div>
+                <p className="mt-2 text-[16px]">{left}</p>
+              </div>
+            ) : null}
+            {mode === "done" ? (
+              <>
+                <p className="text-[18px] font-semibold">{t("Praise")}: {t(praise)}</p>
+                <p className="text-[16px]">{t("One tip")}: {t(tip)}</p>
+                {grade > 3 && measures ? <p className="text-[16px]">{t("Speaking (beta)")} · {measures.wpm} · {measures.differentWords}</p> : null}
+                {prompt.kind === "debate" ? (
+                  <div className="grid gap-2">
+                    {PARTS.map((part) => (
+                      <label key={part} className="flex min-h-12 items-center gap-2 text-[16px]">
+                        <input type="checkbox" checked={!!ticks[part]} onChange={() => setTicks({ ...ticks, [part]: !ticks[part] })} />
+                        {t(part)}
+                      </label>
+                    ))}
+                  </div>
+                ) : null}
+                {url ? <button type="button" className="tap self-start rounded-[10px] border-[1.5px] border-indigo px-3 text-[16px] font-semibold text-indigo" onClick={() => new Audio(url).play()}>{t("Play it back")}</button> : null}
+              </>
+            ) : null}
+            <BigButton onClick={() => {
+              if (mode === "talk") stopRef.current?.();
+              else if (mode === "done") { resetBag(); setTurn(0); setMeasures(null); setMode("ready"); }
+              else void begin();
+            }}>{mode === "talk" ? t("Stop") : mode === "done" ? t("Try again") : t("Start talking")}</BigButton>
+            <button type="button" className="tap self-start text-[16px] font-semibold text-indigo underline" onClick={() => { stopRef.current?.(); setPrompt(null); setMode("pick"); }}>{t("Back")}</button>
+          </>
+        ) : null}
+      </div>
+    </main>
+  );
+}
