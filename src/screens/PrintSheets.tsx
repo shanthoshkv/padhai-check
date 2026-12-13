@@ -36,6 +36,28 @@ export function sheetContent(db: DB, g: Group) {
   return { lang: L, words, read };
 }
 
+export function OmrSheet({ title, count }: { title: string; count: number }) {
+  return (
+    <div className="print-only-root">
+      <style>{CSS}</style>
+      <section className="sheet">
+        <h1 className="text-[22px] font-bold">{title}</h1>
+        <p>Practice sheet. Fill one bubble per question.</p>
+        <ol className="mt-2 grid gap-1">
+          {Array.from({ length: count }, (_, index) => (
+            <li key={index} className="flex items-center gap-2">
+              <span className="w-6">{index + 1}</span>
+              {["A", "B", "C", "D"].map((letter) => (
+                <span key={letter} className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-black text-[12px]">{letter}</span>
+              ))}
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
 export function PrintSheets() {
   const { db } = useStore();
   const { t } = useT();

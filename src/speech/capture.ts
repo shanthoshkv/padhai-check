@@ -32,9 +32,12 @@ export function pitchRose(samples: number[]): boolean {
   return avg(usable.slice(-third)) > avg(usable.slice(0, third)) * 1.15;
 }
 
+const F0_MAX_HZ = 600;
+
 export function fundamentalHz(buf: Float32Array, sampleRate: number): number | null {
   if (buf.length < 200) return null;
-  const minLag = Math.floor(sampleRate / 400);
+  // Children's speech often sits at 250–450 Hz and can pass 400. Cap at 600 Hz.
+  const minLag = Math.floor(sampleRate / F0_MAX_HZ);
   const maxLag = Math.min(Math.floor(sampleRate / 80), buf.length - 2);
   let best = 0;
   let bestLag = 0;
@@ -51,10 +54,11 @@ export function fundamentalHz(buf: Float32Array, sampleRate: number): number | n
   return sampleRate / bestLag;
 }
 
+// AGC flattens loudness, so volume scoring uses the same constraints as the scoring stream.
+const SCORE_AUDIO = { noiseSuppression: true, echoCancellation: true, autoGainControl: false };
+
 export async function sampleNoise(ms = 2000): Promise<number> {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { noiseSuppression: true, echoCancellation: true, autoGainControl: true },
-  });
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: SCORE_AUDIO });
   try {
     const context = new AudioContext();
     const source = context.createMediaStreamSource(stream);
@@ -77,40 +81,38 @@ export async function sampleNoise(ms = 2000): Promise<number> {
   }
 }
 
+export interface EarFrame {
+  t: number;
+  rms: number;
+  f0: number | null;
+}
+
 export interface LiveEar {
   stream: MediaStream;
-  frames: { t: number; rms: number }[];
-  pitches: number[];
+  frames: EarFrame[];
   stop: () => void;
 }
 
 export async function openEar(): Promise<LiveEar> {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { noiseSuppression: true, echoCancellation: true, autoGainControl: true },
-  });
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: SCORE_AUDIO });
   const context = new AudioContext();
   const source = context.createMediaStreamSource(stream);
   const analyser = context.createAnalyser();
   analyser.fftSize = 2048;
   source.connect(analyser);
   const buf = new Float32Array(analyser.fftSize);
-  const frames: { t: number; rms: number }[] = [];
-  const pitches: number[] = [];
+  const frames: EarFrame[] = [];
   const started = performance.now();
   const timer = window.setInterval(() => {
     analyser.getFloatTimeDomainData(buf);
     const level = rms(buf);
     const t = (performance.now() - started) / 1000;
-    frames.push({ t, rms: level });
-    if (level >= VOICED) {
-      const hz = fundamentalHz(buf, context.sampleRate);
-      if (hz) pitches.push(hz);
-    }
+    const f0 = level >= VOICED ? fundamentalHz(buf, context.sampleRate) : null;
+    frames.push({ t, rms: level, f0 });
   }, 50);
   return {
     stream,
     frames,
-    pitches,
     stop() {
       window.clearInterval(timer);
       source.disconnect();

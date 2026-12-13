@@ -112,7 +112,7 @@ export function Self() {
         if (ended) void s.stop();
       })
       .catch(() => {
-        setErr(t("Microphone is blocked. Turn demo mode on, or allow the mic."));
+        setErr(t("Microphone is blocked. Tap the lock in the address bar, set Microphone to Allow, then try again. Or turn demo mode on."));
         void end();
       });
   }

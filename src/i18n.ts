@@ -153,7 +153,7 @@ const D: Record<string, { hi: string; kn: string }> = {
   "Reads straight through punctuation": { hi: "विराम चिह्नों पर बिना रुके पढ़ता है", kn: "ವಿರಾಮ ಚಿಹ್ನೆಗಳಲ್ಲಿ ನಿಲ್ಲದೆ ಓದುತ್ತಾನೆ" },
   "Noisy room": { hi: "शोर वाला कमरा", kn: "ಗದ್ದಲದ ಕೋಣೆ" },
   "Too loud, then unclear audio": { hi: "बहुत शोर, फिर आवाज़ साफ़ नहीं", kn: "ತುಂಬಾ ಗದ್ದಲ, ನಂತರ ಧ್ವನಿ ಸ್ಪಷ್ಟವಿಲ್ಲ" },
-  "Microphone is blocked. Turn demo mode on, or allow the mic.": { hi: "माइक्रोफ़ोन बंद है. डेमो मोड चालू करें, या माइक की अनुमति दें.", kn: "ಮೈಕ್ ತಡೆಹಿಡಿಯಲಾಗಿದೆ. ಡೆಮೊ ಮೋಡ್ ಆನ್ ಮಾಡಿ, ಅಥವಾ ಮೈಕ್‌ಗೆ ಅನುಮತಿ ನೀಡಿ." },
+  "Microphone is blocked. Tap the lock in the address bar, set Microphone to Allow, then try again. Or turn demo mode on.": { hi: "माइक्रोफ़ोन बंद है. पते की पट्टी में ताला दबाएँ, Microphone को Allow करें, फिर कोशिश करें. या डेमो मोड चालू करें.", kn: "ಮೈಕ್ ತಡೆಹಿಡಿಯಲಾಗಿದೆ. ವಿಳಾಸ ಪಟ್ಟಿಯ ಬೀಗ ಒತ್ತಿ, Microphone ಅನ್ನು Allow ಮಾಡಿ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. ಅಥವಾ ಡೆಮೊ ಮೋಡ್ ಆನ್ ಮಾಡಿ." },
   "Child": { hi: "बच्चा", kn: "ಮಗು" },
   "Level": { hi: "स्तर", kn: "ಹಂತ" },
   "Two children match. Tap one.": { hi: "दो बच्चे मिलते हैं. एक को चुनें.", kn: "ಇಬ್ಬರು ಮಕ್ಕಳು ಹೊಂದುತ್ತಾರೆ. ಒಬ್ಬರನ್ನು ಒತ್ತಿ." },

@@ -46,6 +46,25 @@ export function synthesize(tokens: PassageToken[], kind: DemoKind): Word[] {
   return words;
 }
 
+/** Deterministic pitch and loudness track so demo mode can show expression. */
+export function demoFrames(words: Word[], kind: DemoKind = "strong"): { t: number; rms: number; f0: number | null }[] {
+  const end = Math.max(1, ...words.map((word) => word.end));
+  const frames: { t: number; rms: number; f0: number | null }[] = [];
+  for (let step = 0; step <= end; step += 0.05) {
+    const t = Math.round(step * 100) / 100;
+    const word = words.find((item) => t >= item.start && t <= item.end);
+    const late = t > end * 0.67;
+    const rms = !word ? 0.004 : kind === "flat" ? 0.05 : late && kind === "word" ? 0.012 : 0.08;
+    let f0: number | null = null;
+    if (word) {
+      f0 = kind === "flat" ? 220 : 180 + Math.round(28 * Math.sin(t * 4));
+      if (word.pitchRise && t > (word.start + word.end) / 2) f0 += 80;
+    }
+    frames.push({ t, rms, f0 });
+  }
+  return frames;
+}
+
 export function demoAnswers(keywords: string[][], kind: DemoKind): string[] {
   if (kind === "noisy") return keywords.map(() => "hmm");
   return keywords.map((row) => row[0] ?? "");

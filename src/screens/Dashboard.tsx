@@ -7,6 +7,7 @@ import { ASER_LEVELS, nipunTarget, aserLevel, aserLine, type AserLevel } from ".
 import { parseAddStudent, parseTeacherCommand, parseVisit, romanize, type TeacherCommand } from "../score/commands";
 import { earlyWarnings } from "../score/warning";
 import { suggestNext, soundParts } from "../score/curriculum";
+import { stretchStudents } from "../score/goals";
 import { generatePractice } from "../score/generate";
 import { groupByNeed, pairReaders, soundOfWeek } from "../score/groups";
 import { go, queryOf } from "../router";
@@ -30,6 +31,7 @@ export function Dashboard() {
   const { db, update } = useStore();
   const { t } = useT();
   const needs = whoNeedsMe(db.students, db.attempts, Date.now(), db.visits, db.absences);
+  const ready = stretchStudents(db);
   const warnings = earlyWarnings(db.students, db.attempts);
   const cells = heatmap(db.students, db.attempts, db.notes);
   const [sound, setSound] = useState<string | null>(null);
@@ -114,6 +116,22 @@ export function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      const key = event.key.toLowerCase();
+      const next = needs[0];
+      if (!next) return;
+      if (key === "n") go(`#/student/${next.student.id}`);
+      if (key === "a") update((current) => addAbsence(current, next.student.id));
+      if (key === "r") go(`#/test?student=${next.student.id}`);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [needs, update]);
+
   return (
     <main data-testid="dashboard" className="pb-4">
       <Top title={t("Class {c}", { c: "3B" })} onBack={() => go("#/")} />
@@ -189,6 +207,19 @@ export function Dashboard() {
             </div>
           ) : null}
         </section>
+
+        {ready.length ? (
+          <section data-testid="stretch">
+            <h2 className="text-[22px] font-bold text-indigo">{t("Ready for the next grade")}</h2>
+            <ul>
+              {ready.map((student) => (
+                <li key={student.id}>
+                  <button type="button" className="tap text-left text-[18px] font-semibold" onClick={() => go(`#/test?student=${student.id}`)}>{student.name}</button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         {warnings.length ? (
           <section data-testid="early-warning">

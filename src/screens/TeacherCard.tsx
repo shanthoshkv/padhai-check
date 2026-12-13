@@ -99,6 +99,19 @@ export function TeacherCard({ id }: { id: string }) {
               />
               {retell == null ? null : <Stat label={t("Retell")} value={`${Math.round(retell * 100)}%`} />}
             </dl>
+            {attempt.prosody ? (
+              <div className="grid grid-cols-4 gap-2" data-testid="mfs">
+                {(["expr", "phrasing", "smooth", "pace"] as const).map((key) => (
+                  <label key={key} className="text-[14px] font-semibold">
+                    {t(key === "expr" ? "Expression (beta)" : key === "phrasing" ? "Phrasing" : key === "smooth" ? "Smoothness" : "Pace")}
+                    <input className="mt-1 w-full rounded border border-indigo px-1 text-[18px]" type="number" min={1} max={4} value={attempt.prosody?.teacher?.[key] ?? attempt.prosody?.mfs[key]} onChange={(event) => {
+                      const value = Math.min(4, Math.max(1, Number(event.target.value) || 1));
+                      update((current) => replaceAttempt(current, { ...attempt, prosody: { ...attempt.prosody!, teacher: { ...attempt.prosody?.teacher, [key]: value } } }));
+                    }} />
+                  </label>
+                ))}
+              </div>
+            ) : null}
             <p className="text-[18px]">
               {attempt.style === "word" ? t("Word by word") : attempt.style === "phrase" ? t("In phrases") : t("Mixed pacing")}
               {" · "}

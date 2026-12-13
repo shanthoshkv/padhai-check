@@ -55,6 +55,7 @@ export function Parent() {
     <main className="grid gap-4 p-5" lang={s.l}>
       <h1 className="text-[30px] font-bold text-indigo">{tt("{n}'s reading", { n: s.n })}</h1>
       {last ? <p className="text-[22px]">{tt("Latest: {w} words a minute, {a}% right ({v})", { w: Math.round(last.w), a: last.a, v: tt(last.v) })}</p> : <p className="text-[22px]">{tt("No checks yet.")}</p>}
+      {typeof s.nw === "number" ? <p className="text-[20px]">{tt("New words this week: {n}", { n: s.nw })}</p> : null}
       <p className="text-[18px]">{s.s}</p>
       <ProgressChart points={s.c.map((c) => ({ at: c.d, wcpm: c.w, label: c.v }))} />
       <section className="rounded-[10px] border-[1.5px] border-leaf bg-chalk p-4">

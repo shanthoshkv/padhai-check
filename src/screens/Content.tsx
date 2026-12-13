@@ -104,7 +104,7 @@ export function Content() {
           <div className="grid grid-cols-2 gap-2">
             <select className={input} value={edit.grade ?? ""} onChange={(e) => setEdit({ ...edit, grade: e.target.value ? +e.target.value : undefined })}>
               <option value="">{t("Grade")}</option>
-              {[1, 2, 3, 4, 5].map((g) => <option key={g} value={g}>{t("Grade {g}", { g })}</option>)}
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((g) => <option key={g} value={g}>{t("Grade {g}", { g })}</option>)}
             </select>
             <input className={input} placeholder={t("Chapter")} value={edit.chapter ?? ""} onChange={(e) => setEdit({ ...edit, chapter: e.target.value })} />
           </div>

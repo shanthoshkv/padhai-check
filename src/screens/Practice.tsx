@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { go, queryOf } from "../router";
 import { tokenizePassage } from "../score/align";
-import { synthesize, type DemoKind } from "../score/demos";
+import { demoFrames, synthesize, type DemoKind } from "../score/demos";
 import { isFunctionWord, scoreReading, toAttempt } from "../score/diagnose";
 import { fold, wordsMatch } from "../score/normalize";
 import { syllables } from "../score/syllables";
 import { findPassage } from "../seed";
-import { listenOnce, playDemo } from "../speech/stt";
+import { listenOnce, playDemo, startLive } from "../speech/stt";
 import { speak, speakWithGaps } from "../speech/tts";
 import { addAttempt, addPractice, latestCheck } from "../storage";
 import { useT } from "../i18n";
@@ -17,6 +17,7 @@ import { PrintSheets } from "./PrintSheets";
 import { BigButton, Plant, ReadingPane, Stars, Top, starCount } from "../ui";
 
 const MODES: Diagnosis[] = ["decoding", "speed", "phrasing", "comprehension"];
+const Vocab = lazy(() => import("./Vocab").then((m) => ({ default: m.Vocab })));
 
 export function Practice({ id }: { id?: string }) {
   const { db } = useStore();
@@ -53,6 +54,8 @@ function PracticeFor({ student }: { student: Student }) {
     db.passages.find((item) => item.id === latest?.passageId) ?? findPassage(db.passages, student.lang, "story");
   const initial = (queryOf(location.hash).get("mode") as Diagnosis | null) ?? latest?.diagnosis ?? "decoding";
   const [mode, setMode] = useState<Diagnosis>(MODES.includes(initial) ? initial : "decoding");
+  const [wordsOn, setWordsOn] = useState(false);
+  const poem = db.passages.find((item) => item.lang === student.lang && item.genre === "poem" && !item.practice);
   const drills = drillWords(student, passage, latest?.alignment ?? [], latest?.practiceWord ?? "");
 
   return (
@@ -73,7 +76,10 @@ function PracticeFor({ student }: { student: Student }) {
         </div>
         {mode === "decoding" ? <Decoding words={drills} student={student} demo={db.demoMode} /> : null}
         {mode === "speed" ? <Fluency passage={passage} student={student} demo={db.demoMode} variants={db.variants} /> : null}
-        {mode === "phrasing" ? <Echo passage={passage} student={student} demo={db.demoMode} variants={db.variants} /> : null}
+        <BigButton tone="paper" onClick={() => setWordsOn(true)}>{t("Word practice")}</BigButton>
+        <BigButton tone="paper" onClick={() => go(`#/prep?student=${student.id}`)}>{t("Exam practice")}</BigButton>
+        {wordsOn ? <Suspense fallback={<p className="text-[18px]">…</p>}><Vocab studentId={student.id} onDone={() => setWordsOn(false)} /></Suspense> : null}
+        {mode === "phrasing" ? <Echo passage={poem ?? passage} student={student} demo={db.demoMode} variants={db.variants} teacher={!child} /> : null}
         {mode === "comprehension" ? <Understand student={student} demo={db.demoMode} /> : null}
       </div>
     </main>
@@ -277,16 +283,26 @@ function Fluency({
   );
 }
 
+function pitchLine(frames: { f0: number | null }[]): number[] {
+  const hz = frames.flatMap((frame) => (frame.f0 ? [frame.f0] : []));
+  if (hz.length < 2) return [];
+  const mid = hz[Math.floor(hz.length / 2)] || 1;
+  const step = Math.max(1, Math.ceil(hz.length / 24));
+  return hz.filter((_, index) => index % step === 0).map((value) => 12 * Math.log2(value / mid));
+}
+
 function Echo({
   passage,
   student,
   demo,
   variants,
+  teacher,
 }: {
   passage: Passage;
   student: Student;
   demo: boolean;
   variants: { from: string; to: string }[];
+  teacher: boolean;
 }) {
   const { t } = useT();
   const { update } = useStore();
@@ -295,12 +311,18 @@ function Echo({
   const [stopLit, setStopLit] = useState(false);
   const [yieldLit, setYieldLit] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [lines, setLines] = useState<{ model: number[]; child: number[]; close: boolean; distance: number } | null>(null);
   const playerRef = useRef<{ stop: () => void } | null>(null);
   useEffect(() => () => playerRef.current?.stop(), []);
   const sentence = sentences[index];
   if (!sentence) return <p className="text-[22px]">{t("Those sentences are done.")}</p>;
 
-  function grade(words: Word[]) {
+  function grade(words: Word[], frames?: { f0: number | null }[]) {
+    const model = pitchLine(demoFrames(synthesize(tokenizePassage(sentence), "strong"), "strong"));
+    const childLine = pitchLine(frames ?? demoFrames(words, "strong"));
+    const n = Math.min(model.length, childLine.length);
+    const distance = n ? model.slice(0, n).reduce((sum, value, index) => sum + Math.abs(value - childLine[index]), 0) / n : 9;
+    setLines({ model, child: childLine, close: distance < 3, distance });
     const mini: Passage = { ...passage, text: sentence, questions: [] };
     const score = scoreReading({ passage: mini, words, variants });
     const stopped = score.alignment.some((token) => token.punct && token.punct !== "," && token.pauseHit === true);
@@ -340,6 +362,15 @@ function Echo({
       <p className="text-[26px] font-bold leading-snug" lang={student.lang}>
         {sentence}
       </p>
+      {lines ? (
+        <div>
+          <svg viewBox="0 0 280 44" className="w-full" aria-hidden>
+            <polyline fill="none" stroke="#1f2f8f" strokeWidth="2" points={lines.model.map((value, index) => `${(index / Math.max(1, lines.model.length - 1)) * 280},${22 - value}`).join(" ")} />
+            <polyline fill="none" stroke="#c8323a" strokeWidth="2" points={lines.child.map((value, index) => `${(index / Math.max(1, lines.child.length - 1)) * 280},${22 - value}`).join(" ")} />
+          </svg>
+          <p className="text-[18px] font-semibold">{teacher ? lines.distance.toFixed(1) : lines.close ? t("Closer") : t("Try again")}</p>
+        </div>
+      ) : null}
       <div className="flex justify-center gap-8">
         <Sign label="Stop" lit={stopLit} />
         <Sign label="Yield" lit={yieldLit} />
@@ -361,9 +392,10 @@ function Echo({
             return;
           }
           setBusy(true);
-          void listenOnce(student.lang, 8000).then((answer) => {
-            const pieces = answer.split(/\s+/).filter(Boolean);
-            grade(pieces.map((text, wordIndex) => ({ text, start: wordIndex * 0.45, end: wordIndex * 0.45 + 0.3, confidence: 0.85 })));
+          void startLive(student.lang, () => {}, `echo-${student.id}-${Date.now()}`).then((session) => {
+            window.setTimeout(() => {
+              void session.stop().then((result) => grade(result.words, result.frames));
+            }, 4000);
           });
         }}
       >

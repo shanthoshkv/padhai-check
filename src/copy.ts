@@ -162,6 +162,19 @@ export function praise(lang: Lang, strength: Diagnosis, word: string): string {
   return `${open} ${line} ${PRACTISE[lang]} '${word}'.`;
 }
 
+const EXPR: Record<Lang, (rose: number, questions: number) => string> = {
+  en: (rose, questions) => questions ? `Your voice went up at ${rose} of ${questions} questions.` : "Keep a little lift in your voice.",
+  hi: (rose, questions) => questions ? `आपकी आवाज़ ${questions} में से ${rose} सवालों पर ऊपर गई.` : "आवाज़ में थोड़ा उतार-चढ़ाव रखें.",
+  kn: (rose, questions) => questions ? `ನಿಮ್ಮ ಧ್ವನಿ ${questions} ರಲ್ಲಿ ${rose} ಪ್ರಶ್ನೆಗಳಲ್ಲಿ ಮೇಲೇರಿತು.` : "ಧ್ವನಿಯಲ್ಲಿ ಸ್ವಲ್ಪ ಏರಿಳಿತ ಇಡಿ.",
+  ta: (rose, questions) => questions ? `உங்கள் குரல் ${questions} இல் ${rose} கேள்விகளில் உயர்ந்தது.` : "குரலில் சிறிது ஏற்ற இறக்கம் வையுங்கள்.",
+  te: (rose, questions) => questions ? `మీ స్వరం ${questions} లో ${rose} ప్రశ్నలపై పైకి వెళ్లింది.` : "స్వరంలో కొంచెం హెచ్చుతగ్గు ఉంచండి.",
+  mr: (rose, questions) => questions ? `तुमचा आवाज ${questions} पैकी ${rose} प्रश्नांवर वर गेला.` : "आवाजात थोडे चढउतार ठेवा.",
+};
+
+export function expressionLine(lang: Lang, rose: number, questions: number): string {
+  return EXPR[lang](rose, questions);
+}
+
 export function parentSpeech(lang: Lang, name: string, words: number, delta: number): string {
   const [more, same, less] = PARENT[lang];
   return delta > 0 ? more(name, words, delta) : delta === 0 ? same(name, words) : less(name, words);

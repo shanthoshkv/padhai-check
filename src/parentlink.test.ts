@@ -25,6 +25,11 @@ describe("parentlink", () => {
   it("garbage -> null", () => {
     for (const g of ["", "!!!", "abc", encodeParent({} as ParentSummary)]) expect(decodeParent(g)).toBeNull();
   });
+  it("rejects a new-word field that is not a count", () => {
+    const bad = encodeParent({ ...s, nw: "x" as unknown as number });
+    expect(decodeParent(bad)).toBeNull();
+    expect(decodeParent(encodeParent({ ...s, nw: 3 }))?.nw).toBe(3);
+  });
   it("tip prefers practiceWord", () => {
     expect(parentTip("ಕ್ಷೇತ್ರ", ["ಕ"])).toContain('"ಕ್ಷೇತ್ರ"');
     expect(parentTip("", ["ಕ"])).toContain("sounds: ಕ");

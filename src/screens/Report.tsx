@@ -74,7 +74,7 @@ export function ReportScreen() {
             </label>
             <label className="text-[16px] font-semibold">
               {t("Grade")}
-              <input className={field} type="number" min={1} max={8} value={meta.grade} onChange={(e) => setMeta({ grade: Math.min(8, Math.max(1, Number(e.target.value) || 1)) })} />
+              <input className={field} type="number" min={1} max={10} value={meta.grade} onChange={(e) => setMeta({ grade: Math.min(10, Math.max(1, Number(e.target.value) || 1)) })} />
             </label>
             <label className="col-span-2 text-[16px] font-semibold">
               {t("Teacher")}

@@ -3,6 +3,19 @@ import { REGIONAL_MAIN, REGIONAL_PRACTICE } from "./regional";
 import { APP_SPEC, genClass, genStudents, type ClassSpec } from "./synth";
 import type { ClassMeta, DB, Lang, Level, Passage, Student } from "./types";
 
+let graded: Passage[] = [];
+
+/** Graded passages live in a lazy chunk. Call this before buildPassages when that chunk has loaded. */
+export function setGraded(items: Passage[]) {
+  graded = items;
+}
+
+export function withGraded(db: DB, items: Passage[]): DB {
+  const have = new Set(db.passages.map((p) => p.id));
+  const add = items.filter((p) => !have.has(p.id));
+  return add.length ? { ...db, passages: [...db.passages, ...add] } : db;
+}
+
 export const STUDENTS: Student[] = genStudents(APP_SPEC);
 
 function passage(
@@ -141,7 +154,7 @@ export function buildPassages(): Passage[] {
   const grade: Record<Level, number> = { letters: 1, words: 1, sentences: 2, paragraph: 3, story: 4 };
   const sounds: Record<string, string[]> = { kn: ["ಶ", "ಕ್ಷ", "ಬ"], hi: ["श", "क"], en: ["sh", "th"], ta: ["ழ", "ற", "ள"], te: ["శ", "క్ష", "బ"], mr: ["ळ", "श", "क"] };
   const tagged = main.map((item) => ({ ...item, grade: grade[item.level], chapter: `Unit ${grade[item.level]}`, sounds: sounds[item.lang] }));
-  return [...tagged, ...practice];
+  return [...tagged, ...graded, ...practice];
 }
 
 export function findPassage(passages: Passage[], lang: Lang, level: Level): Passage {

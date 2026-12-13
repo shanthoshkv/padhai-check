@@ -8,7 +8,7 @@ export interface Stamp {
 }
 
 /** Milestone stamps from a child's checks (oldest first). `at` set means earned. */
-export function passport(checks: Attempt[], grade?: number): Stamp[] {
+export function passport(checks: Attempt[], grade?: number, mastered?: number): Stamp[] {
   const firstWhere = (f: (a: Attempt, i: number) => boolean) => checks.find(f)?.at;
   const idx = (a: Attempt) => ASER_LEVELS.indexOf(aserLevel(a.levelAssigned, a.accuracy));
   const out: Stamp[] = ASER_LEVELS.slice(1).map((name, k) => ({
@@ -27,5 +27,6 @@ export function passport(checks: Attempt[], grade?: number): Stamp[] {
     if (run >= 3 && !streak) streak = a.at;
   });
   out.push({ id: "streak", label: "3 improving in a row", at: streak });
+  if (mastered !== undefined) out.push({ id: "words", label: "200 words mastered", at: mastered >= 200 ? checks[checks.length - 1]?.at : undefined });
   return out;
 }

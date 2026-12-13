@@ -38,6 +38,14 @@ export interface Question {
   keywords: string[];
 }
 
+export type Genre = "narrative" | "expository" | "poem" | "dialogue";
+
+export interface GlossaryEntry {
+  word: string;
+  meaning: string;
+  meaningEn?: string;
+}
+
 export interface Passage {
   id: string;
   lang: Lang;
@@ -47,14 +55,18 @@ export interface Passage {
   questions?: Question[];
   custom?: boolean;
   practice?: boolean;
-  /** Curriculum tags: school grade (1-5), textbook chapter, target sounds. */
+  /** School grade 1–10. Grades 4+ stay on level "story" and vary by genre. */
   grade?: number;
   chapter?: string;
   sounds?: string[];
+  genre?: Genre;
+  glossary?: GlossaryEntry[];
   /** Who the passage is for. Missing means "child". */
   audience?: "child" | "teen" | "adult" | "college" | "pro";
   /** DIKSHA textbook content link for this chapter. */
   diksha?: string;
+  /** Tamil, Telugu and Marathi text a native teacher still needs to check. */
+  needsReview?: boolean;
 }
 
 export interface ClassMeta {
@@ -64,6 +76,8 @@ export interface ClassMeta {
   teacher: string;
   /** 11-digit UDISE+ school code. */
   udise?: string;
+  /** Class reading language chosen at setup. */
+  readLang?: Lang;
 }
 
 export interface Student {
@@ -103,6 +117,40 @@ export interface Attempt {
   reviewed?: boolean;
   /** Retell comprehension: fraction of key words covered (0-1). */
   retell?: number;
+  /** Expression summary. The frame track is not stored. */
+  prosody?: ProsodySummary;
+}
+
+/** Multidimensional Fluency Scale, 1–4 each (Rasinski). Teacher marks override the machine. */
+export interface ProsodySummary {
+  mfs: { expr: number; phrasing: number; smooth: number; pace: number };
+  semitoneRange: number;
+  qRise: number;
+  volumeDb: number;
+  trailsOff: boolean;
+  teacher?: Partial<ProsodySummary["mfs"]>;
+}
+
+export interface SrsCard {
+  id: string;
+  studentId: string;
+  word: string;
+  lang: Lang;
+  meaning: string;
+  box: number;
+  due: string;
+  added: string;
+}
+
+export interface PrepLog {
+  id: string;
+  studentId: string;
+  itemId: string;
+  exam: string;
+  skill: string;
+  correct: boolean;
+  ms: number;
+  at: string;
 }
 
 export interface VoiceNote {
@@ -147,6 +195,8 @@ export interface DB {
   practices: PracticeRecord[];
   meta?: ClassMeta;
   uiLang?: "en" | "hi" | "kn";
+  cards?: SrsCard[];
+  prepLog?: PrepLog[];
 }
 
 export const LEVELS: Level[] = ["letters", "words", "sentences", "paragraph", "story"];

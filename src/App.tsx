@@ -2,19 +2,21 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { parseHash, go, type Route } from "./router";
 import { Assess } from "./screens/Assess";
 import { Dashboard } from "./screens/Dashboard";
-import { Home, HomeStudent } from "./screens/Home";
 import { Launch } from "./screens/Launch";
-import { PassageScreen, VariantsScreen } from "./screens/Passage";
-import { ReportScreen } from "./screens/Report";
-import { Practice } from "./screens/Practice";
-import { Student } from "./screens/Student";
-import { TeacherCard } from "./screens/TeacherCard";
 import { useT } from "./i18n";
 import { StatusBadge } from "./status";
 import { Tour } from "./tour";
 import { IconBook, IconHare, IconHouse } from "./ui";
 
-// Office/secondary screens load on demand; Launch, Dashboard and Assess stay eager for offline-first teacher flow.
+// Launch, Dashboard and Assess stay eager. Every other screen is a lazy chunk so the main file stays within 360 kB.
+const Home = lazy(() => import("./screens/Home").then((m) => ({ default: m.Home })));
+const HomeStudent = lazy(() => import("./screens/Home").then((m) => ({ default: m.HomeStudent })));
+const PassageScreen = lazy(() => import("./screens/Passage").then((m) => ({ default: m.PassageScreen })));
+const VariantsScreen = lazy(() => import("./screens/Passage").then((m) => ({ default: m.VariantsScreen })));
+const ReportScreen = lazy(() => import("./screens/Report").then((m) => ({ default: m.ReportScreen })));
+const Practice = lazy(() => import("./screens/Practice").then((m) => ({ default: m.Practice })));
+const Student = lazy(() => import("./screens/Student").then((m) => ({ default: m.Student })));
+const TeacherCard = lazy(() => import("./screens/TeacherCard").then((m) => ({ default: m.TeacherCard })));
 const School = lazy(() => import("./screens/School").then((m) => ({ default: m.School })));
 const District = lazy(() => import("./screens/District").then((m) => ({ default: m.District })));
 const Content = lazy(() => import("./screens/Content").then((m) => ({ default: m.Content })));
@@ -25,6 +27,7 @@ const India = lazy(() => import("./screens/India").then((m) => ({ default: m.Ind
 const Mela = lazy(() => import("./screens/Mela").then((m) => ({ default: m.Mela })));
 const Self = lazy(() => import("./screens/Self").then((m) => ({ default: m.Self })));
 const Numeracy = lazy(() => import("./screens/Numeracy").then((m) => ({ default: m.Numeracy })));
+const Prep = lazy(() => import("./screens/Prep").then((m) => ({ default: m.Prep })));
 
 /** Office screens are used on a laptop or tablet, so they get a wide page and no phone nav. */
 const WIDE: Route["name"][] = ["school", "district", "curriculum", "benchmark", "india", "mela"];
@@ -50,6 +53,7 @@ export function App() {
     document.documentElement.lang = lang;
   }, [lang]);
   const childPractice = location.hash.includes("child=1");
+  const [hub, setHub] = useState<null | "teacher" | "child" | "school">(null);
   const wide = WIDE.includes(route.name);
   const hideNav =
     wide || route.name === "launch" || route.name === "test" || route.name === "home" || route.name === "homeStudent" || route.name === "parent" || route.name === "self" || route.name === "numeracy" || childPractice;
@@ -75,6 +79,7 @@ export function App() {
   else if (route.name === "mela") screen = <Mela />;
   else if (route.name === "self") screen = <Self />;
   else if (route.name === "numeracy") screen = <Numeracy />;
+  else if (route.name === "prep") screen = <Prep />;
 
   return (
     <div className="min-h-screen bg-paper text-ink" lang={lang}>
@@ -84,26 +89,42 @@ export function App() {
         <Suspense fallback={<p className="p-6 text-[18px]">…</p>}>{screen}</Suspense>
       </div>
       {hideNav ? null : (
-        <nav className="no-print fixed bottom-0 left-1/2 grid w-full -translate-x-1/2 grid-cols-3 bg-slate text-chalk">
-          <NavButton hash="#/class" label={t("Class")}>
-            <IconHouse />
-          </NavButton>
-          <NavButton hash="#/test" label={t("Check")}>
-            <IconBook />
-          </NavButton>
-          <NavButton hash="#/practice" label={t("Practice")}>
-            <IconHare />
-          </NavButton>
-        </nav>
+        <>
+          {hub ? (
+            <div className="no-print fixed bottom-16 left-1/2 z-40 grid max-h-[50vh] w-full -translate-x-1/2 gap-2 overflow-y-auto bg-paper p-3">
+              {HUBS[hub].map(([hash, label]) => (
+                <button key={hash} type="button" className="tap rounded-[10px] border-[1.5px] border-indigo px-3 text-left text-[18px] font-semibold text-indigo" onClick={() => { setHub(null); go(hash); }}>
+                  {t(label)}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <nav className="no-print fixed bottom-0 left-1/2 grid w-full -translate-x-1/2 grid-cols-3 bg-slate text-chalk">
+            <NavButton on={hub === "teacher"} label={t("Teacher")} onClick={() => setHub(hub === "teacher" ? null : "teacher")}>
+              <IconHouse />
+            </NavButton>
+            <NavButton on={hub === "child"} label={t("Child and parent")} onClick={() => setHub(hub === "child" ? null : "child")}>
+              <IconBook />
+            </NavButton>
+            <NavButton on={hub === "school"} label={t("School and district")} onClick={() => setHub(hub === "school" ? null : "school")}>
+              <IconHare />
+            </NavButton>
+          </nav>
+        </>
       )}
     </div>
   );
 }
 
-function NavButton({ hash, label, children }: { hash: string; label: string; children: React.ReactNode }) {
-  const on = location.hash.startsWith(hash);
+const HUBS = {
+  teacher: [["#/class", "Class"], ["#/test", "Check"], ["#/practice", "Practice"], ["#/report", "Report"], ["#/content", "Passages"], ["#/curriculum", "Curriculum"], ["#/benchmark", "Accuracy check"], ["#/prep", "Exam practice"]],
+  child: [["#/home", "Home"], ["#/self", "Check my own reading"], ["#/numeracy", "Numbers"], ["#/practice", "Practice"]],
+  school: [["#/school", "I'm the head teacher"], ["#/district", "Block / district office"], ["#/india", "India"], ["#/mela", "Mela"]],
+} as const;
+
+function NavButton({ on, label, onClick, children }: { on: boolean; label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" className="tap flex flex-col items-center justify-center gap-1 pb-1 text-[14px] font-semibold" onClick={() => go(hash)} aria-current={on ? "page" : undefined}>
+    <button type="button" className="tap flex flex-col items-center justify-center gap-1 pb-1 text-[14px] font-semibold" onClick={onClick} aria-current={on ? "page" : undefined}>
       {children}
       <span className={`border-b-2 ${on ? "border-chalk" : "border-transparent"}`}>{label}</span>
     </button>

@@ -2,11 +2,21 @@ import { go } from "../router";
 import { indianEngineConfigured } from "../speech/stt";
 import { useStore } from "../store";
 import { useT } from "../i18n";
+import type { ClassMeta, Lang } from "../types";
 import { BigButton, IconBook, IconHouse, LangSwitch } from "../ui";
+
+const READ: Lang[] = ["kn", "hi", "en", "ta", "te", "mr"];
 
 export function Launch() {
   const { db, update, reset } = useStore();
   const { t } = useT();
+  const meta = db.meta ?? { school: "", className: "", grade: 3, teacher: "" };
+  function setMeta(patch: Partial<ClassMeta>) {
+    update((current) => ({
+      ...current,
+      meta: { school: "", className: "", grade: 3, teacher: "", ...current.meta, ...patch },
+    }));
+  }
   return (
     <main className="flex min-h-screen flex-col pl-14 pr-4 py-8">
       <p className="text-[40px] font-bold leading-tight text-indigo" lang="kn">
@@ -17,6 +27,24 @@ export function Launch() {
       <div className="mt-4">
         <LangSwitch />
       </div>
+      <form className="mt-4 grid gap-2" data-testid="class-setup" onSubmit={(event) => event.preventDefault()}>
+        <label className="text-[16px] font-semibold">
+          {t("Class name")}
+          <input className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={meta.className} onChange={(event) => setMeta({ className: event.target.value.slice(0, 20) })} />
+        </label>
+        <label className="text-[16px] font-semibold">
+          {t("Grade")}
+          <select className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={meta.grade} onChange={(event) => setMeta({ grade: Number(event.target.value) })}>
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((grade) => <option key={grade} value={grade}>{t("Grade {g}", { g: grade })}</option>)}
+          </select>
+        </label>
+        <label className="text-[16px] font-semibold">
+          {t("Reading language")}
+          <select className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={meta.readLang ?? "kn"} onChange={(event) => setMeta({ readLang: event.target.value as Lang })}>
+            {READ.map((lang) => <option key={lang} value={lang}>{lang}</option>)}
+          </select>
+        </label>
+      </form>
       <div className="mt-8 grid gap-3">
         <BigButton testId="launch-tour" tone="marigold" onClick={() => go("#/tour")}>
           {t("2-minute tour")}

@@ -1,4 +1,5 @@
 import { aserLine } from "./score/aser";
+import { newWordsThisWeek } from "./score/words";
 import { latestCheck } from "./storage";
 import { LEVEL_NAME, type DB, type Lang } from "./types";
 
@@ -9,6 +10,7 @@ export interface ParentSummary {
   s: string; // ASER line
   t: string; // practice tip
   x?: number; // expiry, epoch ms; missing on old links (never expire)
+  nw?: number; // new words this week, count only
 }
 
 export const LINK_DAYS = 30;
@@ -25,6 +27,7 @@ function parse(p: string): ParentSummary | null {
     const ok =
       typeof o.n === "string" && typeof o.l === "string" && typeof o.s === "string" && typeof o.t === "string" &&
       (o.x === undefined || typeof o.x === "number") &&
+      (o.nw === undefined || typeof o.nw === "number") &&
       Array.isArray(o.c) &&
       o.c.every((x: ParentSummary["c"][number]) => x && typeof x.d === "string" && typeof x.w === "number" && typeof x.a === "number" && typeof x.v === "string");
     return ok ? o : null;
@@ -68,6 +71,7 @@ export function parentHash(db: DB, id: string): string | null {
     c: checks.slice(-6).map((a) => ({ d: a.at, w: Math.round(a.wcpm), a: Math.round(a.accuracy * 100), v: LEVEL_NAME[a.levelAssigned] })),
     s: latest ? aserLine(latest.levelAssigned, latest.accuracy, latest.wcpm) : "",
     t: parentTip(latest?.practiceWord, s.problemSounds),
+    nw: newWordsThisWeek(db.cards ?? [], id),
   });
   return `#/parent?d=${d}`;
 }

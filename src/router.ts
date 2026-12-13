@@ -20,6 +20,7 @@ export type Route =
   | { name: "mela" }
   | { name: "self" }
   | { name: "numeracy" }
+  | { name: "prep" }
   | { name: "tour" };
 
 export function parseHash(hash: string): Route {
@@ -45,6 +46,7 @@ export function parseHash(hash: string): Route {
   if (parts[0] === "mela") return { name: "mela" };
   if (parts[0] === "self") return { name: "self" };
   if (parts[0] === "numeracy") return { name: "numeracy" };
+  if (parts[0] === "prep") return { name: "prep" };
   if (parts[0] === "tour") return { name: "tour" };
   return { name: "launch" };
 }

@@ -1,7 +1,7 @@
 import type { Lang, Word } from "../types";
 import { SPEECH_TAG } from "../langs";
 import { saveClip } from "./audioStore";
-import { openEar, pitchRose, voicedBursts } from "./capture";
+import { openEar, pitchRose, voicedBursts, type EarFrame } from "./capture";
 import { encodeWav } from "./wav";
 
 /**
@@ -177,7 +177,8 @@ export function retimed(words: Word[], bursts: { start: number; end: number }[],
 }
 
 export interface LiveSession {
-  stop: () => Promise<{ words: Word[]; audioId?: string }>;
+  stop: () => Promise<{ words: Word[]; audioId?: string; frames: EarFrame[] }>;
+  level: () => number;
 }
 
 export async function startLive(lang: Lang, onWords: (words: Word[]) => void, audioId: string, onInterim?: (text: string[]) => void): Promise<LiveSession> {
@@ -204,6 +205,7 @@ export async function startLive(lang: Lang, onWords: (words: Word[]) => void, au
     engine = null;
   }
   return {
+    level: () => ear.frames.at(-1)?.rms ?? 0,
     async stop() {
       engine?.stop();
       if (recorder && recorder.state !== "inactive") {
@@ -212,8 +214,9 @@ export async function startLive(lang: Lang, onWords: (words: Word[]) => void, au
           recorder!.stop();
         });
       }
-      const bursts = voicedBursts(ear.frames);
-      const pitches = [...ear.pitches];
+      const frames = ear.frames.map((frame) => ({ ...frame }));
+      const bursts = voicedBursts(frames);
+      const pitches = frames.flatMap((frame) => (frame.f0 ? [frame.f0] : []));
       ear.stop();
       let words = retimed(heard, bursts, pitches);
       let saved: string | undefined;
@@ -235,7 +238,7 @@ export async function startLive(lang: Lang, onWords: (words: Word[]) => void, au
           saved = undefined;
         }
       }
-      return { words, audioId: saved };
+      return { words, audioId: saved, frames };
     },
   };
 }

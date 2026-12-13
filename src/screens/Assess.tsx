@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { instruct, nudge, parentStats, praise, unclearSpeech } from "../copy";
+import { expressionLine, instruct, nudge, parentStats, praise, unclearSpeech } from "../copy";
 import { go, queryOf } from "../router";
 import { tokenizePassage } from "../score/align";
 import { CommandBar } from "../commandbar";
@@ -7,10 +7,13 @@ import { bulkHash, bulkNext, bulkProgress } from "../score/bulk";
 import { visitedToday } from "../score/classview";
 import { parseCommand } from "../score/commands";
 import { commandRoute } from "../score/dispatch";
-import { synthesize, type DemoKind } from "../score/demos";
+import { demoFrames, synthesize, type DemoKind } from "../score/demos";
+import { ASER_LEVELS, aserLevel, gradeTarget } from "../score/aser";
+import { scoreProsody } from "../score/prosody";
+import { freshCards } from "../score/words";
 import { scoreReading, toAttempt } from "../score/diagnose";
 import { calibrationFor } from "../score/calibration";
-import { LOUD_RMS, sampleNoise } from "../speech/capture";
+import { LOUD_RMS, sampleNoise, type EarFrame } from "../speech/capture";
 import { indianEngineConfigured, listenOnce, playDemo, startLive } from "../speech/stt";
 import { retellScore } from "../score/retell";
 import { speak } from "../speech/tts";
@@ -43,6 +46,28 @@ function bestSkill(attempt: Attempt, level: Level): Diagnosis {
   return rows[0][0];
 }
 
+function cheer() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  try { navigator.vibrate?.(50); } catch { /* no vibrate */ }
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 660;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    gain.gain.setValueAtTime(0.05, ctx.currentTime);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.15);
+  } catch { /* audio blocked */ }
+}
+
+function liveBrowser(): boolean {
+  const ua = navigator.userAgent;
+  if (/OPR\//.test(ua)) return false;
+  return /Edg\//.test(ua) || /Chrome\//.test(ua);
+}
+
 export function Assess() {
   const { db, update } = useStore();
   const { t } = useT();
@@ -69,6 +94,8 @@ export function Assess() {
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [savedAudio, setSavedAudio] = useState<string | undefined>();
   const [noiseTry, setNoiseTry] = useState(0);
+  const [soft, setSoft] = useState(false);
+  const [cheerOn, setCheerOn] = useState(false);
   const finishRef = useRef<() => void>(() => {});
   const pending = useRef<ReturnType<typeof scoreReading> | null>(null);
   const bag = useRef({
@@ -79,17 +106,23 @@ export function Assess() {
     lastWord: 0,
     started: 0,
     stopDemo: () => {},
-    stopLive: null as null | (() => Promise<{ words: Word[]; audioId?: string }>),
+    stopLive: null as null | (() => Promise<{ words: Word[]; audioId?: string; frames: EarFrame[] }>),
+    level: null as null | (() => number),
+    frames: [] as EarFrame[],
+    floor: 0.001,
+    soft: 0,
   });
 
   const parsed = parseCommand(text, db.students);
   const student =
     db.students.find((item) => item.id === (pickedStudent ?? parsed.students[0]?.id)) ?? homeStudent;
   const level = pickedLevel ?? parsed.level;
-  const choices =
+  const pool =
     student && level
       ? db.passages.filter((item) => item.lang === student.lang && item.level === level && !item.practice)
       : [];
+  const graded = db.meta?.grade && level === "story" ? pool.filter((item) => item.grade === db.meta?.grade) : [];
+  const choices = graded.length ? graded : pool;
   const passage = choices.find((item) => item.id === passageId) ?? choices[0];
 
   const absentToday = new Set(db.students.filter((s) => visitedToday(db.absences, s.id)).map((s) => s.id));
@@ -121,11 +154,12 @@ export function Assess() {
     sampleNoise(2000)
       .then((levelNow) => {
         if (!alive) return;
+        bag.current.floor = levelNow;
         if (levelNow >= LOUD_RMS) setNoiseBad(true);
         else setStep("read");
       })
       .catch(() => {
-        if (alive) setMicError(t("Microphone is blocked. Turn demo mode on, or allow the mic."));
+        if (alive) setMicError(t("Microphone is blocked. Tap the lock in the address bar, set Microphone to Allow, then try again. Or turn demo mode on."));
       });
     return () => {
       alive = false;
@@ -144,6 +178,10 @@ export function Assess() {
     bag.current.nudged = false;
     bag.current.lastWord = Date.now();
     bag.current.started = Date.now();
+    bag.current.frames = [];
+    bag.current.soft = 0;
+    bag.current.level = null;
+    setSoft(false);
     setWords([]);
     setInterim([]);
     setElapsed(0);
@@ -158,15 +196,19 @@ export function Assess() {
       bag.current.stopLive = null;
       let heard = bag.current.words;
       let audioId: string | undefined;
+      let frames: EarFrame[] = [];
       if (live) {
         try {
           const result = await live();
           if (result.words.length) heard = result.words;
           audioId = result.audioId;
+          frames = result.frames ?? [];
         } catch {
           /* keep whatever the demo or browser already heard */
         }
       }
+      if (!frames.length && useDemo) frames = demoFrames(heard, demo as DemoKind);
+      bag.current.frames = frames;
       if (!alive) return;
       setWords(heard);
       setSavedAudio(audioId);
@@ -192,6 +234,16 @@ export function Assess() {
       const gone = (now - bag.current.started) / 1000;
       setElapsed(gone);
       const silent = (now - bag.current.lastWord) / 1000;
+      if (!useDemo && bag.current.level) {
+        const loud = bag.current.level();
+        if (loud < Math.max(bag.current.floor, 0.02)) {
+          bag.current.soft += 0.2;
+          if (bag.current.soft >= 3) setSoft(true);
+        } else {
+          bag.current.soft = 0;
+          setSoft(false);
+        }
+      }
       if (gone >= limit || (bag.current.words.length > 0 && silent >= 8)) void finish();
       else if (bag.current.words.length > 0 && silent >= 5 && !bag.current.nudged) {
         bag.current.nudged = true;
@@ -237,8 +289,9 @@ export function Assess() {
           return;
         }
         bag.current.stopLive = session.stop;
+        bag.current.level = session.level;
       } catch {
-        if (alive) setMicError(t("Microphone is blocked. Turn demo mode on, or allow the mic."));
+        if (alive) setMicError(t("Microphone is blocked. Tap the lock in the address bar, set Microphone to Allow, then try again. Or turn demo mode on."));
       }
     })();
 
@@ -264,7 +317,26 @@ export function Assess() {
       audioId,
     });
     if (retell !== undefined) saved.retell = retell;
-    update((current) => addAttempt(current, saved));
+    const grade = passage.grade ?? db.meta?.grade ?? 1;
+    const target = gradeTarget(grade, student.lang);
+    saved.prosody = scoreProsody({
+      frames: bag.current.frames,
+      tokens: score.alignment,
+      wcpm: score.wcpm,
+      targetWcpm: target.wcpm,
+      pauseRatio: score.punctuation.total ? score.punctuation.hit / score.punctuation.total : 1,
+      hesitations: score.hesitations,
+      noiseRms: bag.current.floor || 0.001,
+    });
+    const prev = db.attempts.filter((item) => item.studentId === student.id && item.source !== "practice" && !item.unclear).sort((a, b) => +new Date(b.at) - +new Date(a.at))[0];
+    const up = !!prev && ASER_LEVELS.indexOf(aserLevel(saved.levelAssigned, saved.accuracy)) > ASER_LEVELS.indexOf(aserLevel(prev.levelAssigned, prev.accuracy));
+    setCheerOn(up);
+    if (up) cheer();
+    update((current) => {
+      const next = addAttempt(current, saved);
+      const extra = freshCards(student, next, new Date().toISOString());
+      return extra.length ? { ...next, cards: [...(next.cards ?? []), ...extra] } : next;
+    });
     setAttempt(saved);
     setStep("child");
   }
@@ -471,6 +543,7 @@ export function Assess() {
 
       {step === "noise" ? (
         <section className="grid min-h-screen place-items-center pl-14 pr-4 py-8 text-center" data-testid="noise">
+          {!(db.demoMode && demo !== "live") && !liveBrowser() ? <p className="mb-3 text-[18px]">{t("Live listening needs Chrome or Edge.")}</p> : null}
           {micError ? (
             <div className="grid gap-4">
               <p className="text-[28px] font-bold leading-tight">{micError}</p>
@@ -507,6 +580,7 @@ export function Assess() {
       {step === "read" && passage && student ? (
         <section className="flex h-[100dvh] flex-col px-4 pb-3 pt-4">
           <div className="min-h-0 flex-1 overflow-y-auto">
+            {(passage.grade ?? db.meta?.grade ?? 9) <= 2 ? <YoungPicture /> : null}
             <ReadAlong
               text={passage.text}
               lang={student.lang}
@@ -519,6 +593,7 @@ export function Assess() {
           <div className="flex shrink-0 justify-center pt-2">
             <MicRing elapsed={elapsed} total={listenSeconds(passage.level)} running onPress={() => finishRef.current()} />
           </div>
+          {soft ? <p className="text-center text-[18px] font-semibold" role="status">{t("Speak a little louder")}</p> : null}
           {micError ? <p className="text-center text-[18px]">{micError}</p> : null}
         </section>
       ) : null}
@@ -569,6 +644,8 @@ export function Assess() {
           home={Boolean(homeStudent)}
           attempts={db.attempts}
           approx={!(db.demoMode && demo !== "live") && !indianEngineConfigured()}
+          grade={passage?.grade ?? db.meta?.grade ?? 1}
+          cheer={cheerOn}
         />
       ) : null}
     </main>
@@ -639,6 +716,17 @@ function Confirm({
   );
 }
 
+function YoungPicture() {
+  return (
+    <svg viewBox="0 0 64 40" className="mx-auto h-16 w-24" aria-hidden>
+      <circle cx="14" cy="12" r="6" fill="#f2b544" />
+      <rect x="28" y="8" width="24" height="18" rx="2" fill="#1f2f8f" />
+      <rect x="30" y="12" width="20" height="2" fill="#f7f9fd" />
+      <rect x="30" y="16" width="14" height="2" fill="#f7f9fd" />
+    </svg>
+  );
+}
+
 function ChildResult({
   attempt,
   student,
@@ -646,6 +734,8 @@ function ChildResult({
   home,
   attempts,
   approx,
+  grade,
+  cheer,
 }: {
   attempt: Attempt;
   student: Student;
@@ -653,6 +743,8 @@ function ChildResult({
   home: boolean;
   attempts: Attempt[];
   approx: boolean;
+  grade: number;
+  cheer: boolean;
 }) {
   const { t } = useT();
   const level = passage?.level ?? "story";
@@ -662,6 +754,9 @@ function ChildResult({
     ? unclearSpeech(student.lang)
     : praise(student.lang, bestSkill(attempt, level), practiseStops ? "" : attempt.practiceWord);
   const punct = attempt.punctuation.total ? attempt.punctuation.hit / attempt.punctuation.total : 1;
+  const target = gradeTarget(grade, student.lang);
+  const questions = attempt.alignment.filter((token) => token.punct === "?").length;
+  const rose = Math.round((attempt.prosody?.qRise ?? 0) * (questions || 1));
   const skills = [
     { label: t("Sounds"), ratio: attempt.accuracy },
     { label: t("Steady"), ratio: Math.min(1, attempt.wcpm / BENCHMARK[level]) },
@@ -682,19 +777,45 @@ function ChildResult({
         </>
       ) : (
         <>
-          <div className="grid gap-3">
-            {skills.map((skill) => (
-              <div key={skill.label} className="flex items-center justify-between gap-3">
-                <span className="text-[20px] font-semibold">{skill.label}</span>
-                <Stars count={starCount(skill.ratio)} />
-              </div>
-            ))}
-          </div>
-          {approx ? <p className="text-[14px]">{t("Speed is approximate (browser speech)")}</p> : null}
-          <p className="text-[26px] font-bold leading-snug" lang={student.lang} data-testid="praise">
-            {line}
-          </p>
+          {grade <= 2 ? <YoungPicture /> : null}
+          <h2 className={`text-[32px] font-bold leading-tight ${cheer ? "level-up" : ""}`} aria-live="polite">
+            {t(LEVEL_NAME[attempt.levelAssigned])} · {t("Next step")}
+          </h2>
+          {cheer ? <p className="text-[22px] font-bold text-leaf">{t("Level up")}</p> : null}
+          <p className="text-[26px] font-bold leading-snug" lang={student.lang} data-testid="praise">{line}</p>
           <SpeakerButton onClick={() => void speak(line, student.lang)} />
+          <BigButton tone="paper" onClick={() => go(`#/practice/${student.id}?mode=${attempt.diagnosis ?? "decoding"}`)}>
+            {practiseStops ? t("Practise the stops") : t("Practise {w}", { w: attempt.practiceWord })}
+          </BigButton>
+          <details className="rounded-[10px] border border-rule bg-white p-3">
+            <summary className="cursor-pointer text-[18px] font-semibold">{t("More")}</summary>
+            <p className="mt-2 text-[18px]">{t("Grade {n} target: {x} WCPM", { n: grade, x: target.wcpm })}</p>
+            <div className="mt-2 grid gap-3">
+              {skills.map((skill) => (
+                <div key={skill.label} className="flex items-center justify-between gap-3">
+                  <span className="text-[20px] font-semibold">{skill.label}</span>
+                  <Stars count={starCount(skill.ratio)} />
+                </div>
+              ))}
+            </div>
+            {attempt.prosody ? (
+              <div className="mt-3" data-testid="expression">
+                <p className="text-[18px] font-semibold">{t("Expression (beta)")}</p>
+                {(["expr", "phrasing", "smooth", "pace"] as const).map((key) => (
+                  <div key={key} className="mt-1 h-3 rounded bg-indigo/20">
+                    <div className="h-3 rounded bg-indigo" style={{ width: `${((attempt.prosody?.teacher?.[key] ?? attempt.prosody?.mfs[key] ?? 1) / 4) * 100}%` }} />
+                  </div>
+                ))}
+                <p className="mt-2 text-[18px]" lang={student.lang}>{expressionLine(student.lang, questions ? rose : 0, questions)}</p>
+              </div>
+            ) : null}
+            {approx ? <p className="mt-2 text-[14px]">{t("Speed is approximate (browser speech)")}</p> : null}
+            {home ? (
+              <BigButton tone="paper" onClick={() => go("#/home")}>{t("Back home")}</BigButton>
+            ) : (
+              <BigButton testId="open-card" onClick={() => go(`#/result/${attempt.id}`)}>{t("Teacher card")}</BigButton>
+            )}
+          </details>
           {home ? (
             <div className="rounded-[4px] bg-indigo px-4 py-5 text-chalk" data-testid="parent-line">
               <p className="text-[64px] font-bold leading-none">{stats.words}</p>
@@ -708,21 +829,6 @@ function ChildResult({
               </div>
             </div>
           ) : null}
-          <BigButton
-            tone="paper"
-            onClick={() => go(`#/practice/${student.id}?mode=${attempt.diagnosis ?? "decoding"}`)}
-          >
-            {practiseStops ? t("Practise the stops") : t("Practise {w}", { w: attempt.practiceWord })}
-          </BigButton>
-          {home ? (
-            <BigButton tone="paper" onClick={() => go("#/home")}>
-              {t("Back home")}
-            </BigButton>
-          ) : (
-            <BigButton testId="open-card" onClick={() => go(`#/result/${attempt.id}`)}>
-              {t("Teacher card")}
-            </BigButton>
-          )}
         </>
       )}
     </section>

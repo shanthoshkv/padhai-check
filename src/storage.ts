@@ -1,4 +1,3 @@
-import { buildSeed } from "./seed";
 import type { AlignedToken, Attempt, ClassMeta, DB, Passage, PracticeRecord, Student, VariantPair, Visit, VoiceNote } from "./types";
 import { romanize } from "./score/commands";
 
@@ -35,6 +34,14 @@ export function compactDB(db: DB): DB {
   };
 }
 
+const EMPTY: DB = { version: 1, demoMode: true, students: [], passages: [], attempts: [], notes: [], variants: [], visits: [], absences: [], practices: [] };
+
+/** Demo class built after first paint. loadDB returns it until localStorage has the save. */
+let held: DB | null = null;
+export function holdSeed(db: DB) {
+  held = db;
+}
+
 export function loadDB(): DB {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -48,16 +55,17 @@ export function loadDB(): DB {
           visits: parsed.visits ?? [],
           absences: parsed.absences ?? [],
           practices: parsed.practices ?? [],
+          cards: parsed.cards ?? [],
+          prepLog: parsed.prepLog ?? [],
+          meta: validMeta(parsed.meta) ?? parsed.meta,
         });
       }
     }
   } catch {
     /* replace a broken save with a fresh class */
   }
-  // Persist the seed after first paint instead of blocking launch (Mela polls loadDB, so it must land soon).
-  const db = buildSeed();
-  setTimeout(() => { if (!localStorage.getItem(STORAGE_KEY)) saveDB(db); }, 1500);
-  return db;
+  // The demo class is built in store.tsx (separate chunk) and held here so Mela's poll sees it before the save.
+  return held ?? EMPTY;
 }
 
 export function saveDB(db: DB): boolean {
@@ -152,17 +160,29 @@ export function exportClass(db: DB): string {
       absences: db.absences,
       practices: db.practices,
       meta: db.meta,
+      cards: db.cards ?? [],
+      prepLog: db.prepLog ?? [],
     },
     null,
     2,
   );
 }
 
+const READ_LANGS = ["kn", "hi", "en", "ta", "te", "mr"] as const;
+
 function validMeta(m: unknown): ClassMeta | undefined {
   const x = m as Partial<ClassMeta> | null;
   if (!x || typeof x.school !== "string" || typeof x.className !== "string" || typeof x.teacher !== "string") return undefined;
   const grade = Number(x.grade);
-  return { school: x.school.slice(0, 80), className: x.className.slice(0, 20), teacher: x.teacher.slice(0, 80), grade: grade >= 1 && grade <= 8 ? grade : 3 };
+  const readLang = READ_LANGS.includes(x.readLang as (typeof READ_LANGS)[number]) ? x.readLang : undefined;
+  return {
+    school: x.school.slice(0, 80),
+    className: x.className.slice(0, 20),
+    teacher: x.teacher.slice(0, 80),
+    grade: grade >= 1 && grade <= 10 ? grade : 3,
+    ...(typeof x.udise === "string" ? { udise: x.udise.slice(0, 11) } : {}),
+    ...(readLang ? { readLang } : {}),
+  };
 }
 
 export function importClass(raw: string): DB | null {

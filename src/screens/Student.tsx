@@ -6,9 +6,9 @@ import { shareCard } from "../share";
 import { loadClip } from "../speech/audioStore";
 import { canSpeak } from "../speech/tts";
 import type { Attempt, Lang } from "../types";
-import { nipunTarget } from "../score/aser";
+import { aserLine, gradeTarget, nipunTarget } from "../score/aser";
+import { classMedianGrowth, termGrowth, weeklyPlan } from "../score/goals";
 import { parentHash } from "../parentlink";
-import { aserLine } from "../score/aser";
 import { go } from "../router";
 import { latestCheck } from "../storage";
 import { useT } from "../i18n";
@@ -80,12 +80,13 @@ function HearProgress({ first, last, text, lang }: { first: Attempt; last: Attem
   );
 }
 
-function Passport({ checks, grade, name }: { checks: Attempt[]; grade?: number; name: string }) {
+function Passport({ checks, grade, name, mastered }: { checks: Attempt[]; grade?: number; name: string; mastered: number }) {
   const { t } = useT();
-  const stamps = passport(checks, grade);
+  const stamps = passport(checks, grade, mastered);
   return (
     <section data-testid="passport">
       <h2 className="text-[22px] font-bold">{t("Reading passport")} · {name}</h2>
+      <p className="text-[18px]">{t("Words mastered: {n}", { n: mastered })}</p>
       <div className="mt-2 grid grid-cols-3 gap-2">
         {stamps.map((s, i) => (
           <div
@@ -177,6 +178,12 @@ export function Student({ id }: { id: string }) {
   const practices = db.practices.filter((item) => item.studentId === id);
   const checks = attempts.filter((a) => a.source !== "practice" && !a.unclear).reverse();
   const shareLink = () => `${location.origin}${location.pathname}${parentHash(db, id)}`;
+  const grade = db.passages.find((passage) => passage.id === latest?.passageId)?.grade ?? db.meta?.grade ?? 1;
+  const target = gradeTarget(grade, student.lang);
+  const grew = termGrowth(student, db.attempts);
+  const median = classMedianGrowth(db);
+  const mastered = (db.cards ?? []).filter((card) => card.studentId === id && card.box >= 5).length;
+  const planLabel: Record<string, string> = { reading: "Read a passage", echo: "Echo a sentence", vocab: "Word practice", prep: "Exam practice" };
   return (
     <main>
       <Top title={student.name} onBack={() => go("#/class")} />
@@ -186,6 +193,9 @@ export function Student({ id }: { id: string }) {
           {latest ? ` · ${t(LEVEL_NAME[latest.levelAssigned])} · ${Math.round(latest.wcpm)} WCPM` : ""}
         </p>
         {latest && !latest.unclear ? <p className="text-[18px]">{aserLine(latest.levelAssigned, latest.accuracy, latest.wcpm)}</p> : null}
+        <p className="text-[18px]">{t("Grade {n} target: {x} WCPM", { n: grade, x: target.wcpm })}</p>
+        {grew != null ? <p className="text-[18px]">{t("Grew {n} WCPM this term", { n: Math.round(grew) })} · {t("Class median: {n}", { n: Math.round(median) })}</p> : null}
+        <p className="text-[16px]">{weeklyPlan(student, db).map((session) => t(planLabel[session.kind])).join(" · ")}</p>
         {student.problemSounds.length ? <p className="text-[18px]">{t("Sounds: {x}", { x: student.problemSounds.join(", ") })}</p> : null}
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Reading language")} data-testid="read-lang">
           <span className="text-[16px] font-semibold">{t("Reading language")}</span>
@@ -288,7 +298,8 @@ export function Student({ id }: { id: string }) {
             </ul>
           </section>
         ) : null}
-        <Passport checks={checks} grade={db.meta?.grade} name={student.name.split(" ")[0]} />
+        <BigButton tone="paper" onClick={() => go(`#/prep?student=${student.id}`)}>{t("Exam practice")}</BigButton>
+        <Passport checks={checks} grade={db.meta?.grade} name={student.name.split(" ")[0]} mastered={mastered} />
         <VoiceNotes student={student} />
       </div>
     </main>

@@ -13,7 +13,11 @@ Everything runs in the browser. There is no server and no API key, and the class
 ## What it does
 
 **Teacher**
-- **Check:** a child reads a passage aloud; the app scores accuracy, speed (WCPM) and pauses, and flags the error type.
+- **Check:** a child reads a passage aloud; the app scores accuracy, speed (WCPM) and pauses, and flags the error type. Classes are grades 1–10. Grade targets use Hasbrouck & Tindal spring ORF norms for English and NIPUN, then provisional Indic rates, for the other languages.
+- **Expression (beta):** pitch, loudness and pace are summarised on the Rasinski scale. The label stays beta until teachers mark agreement.
+- **Words:** a small spaced-repetition bank from glossary words and misreads. The parent link shows how many new words were added this week, not the list.
+- **Exam practice:** original language and reasoning items for JNVST, NMMS, AISSEE and a Karnataka scholarship set. Copy says practice. NTSE is omitted because it has not been held since about 2021.
+- **Growth:** a teacher sees words-per-minute gained this term next to the class median, and a short list of children ready for the next grade. There is no public rank.
 - **Live read-along:** the passage highlights word by word as the child reads.
 - **Class dashboard:** levels, progress over time, children who need attention, and a per-child card with the teacher's own corrections, voice notes and a reading-milestone passport.
 - **Practice groups:** children grouped by need, with generated practice passages and questions, and printable practice sheets per group.
