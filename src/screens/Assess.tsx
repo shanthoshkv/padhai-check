@@ -2,9 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { instruct, nudge, parentStats, praise, unclearSpeech } from "../copy";
 import { go, queryOf } from "../router";
 import { tokenizePassage } from "../score/align";
+import { CommandBar } from "../commandbar";
+import { bulkHash, bulkNext, bulkProgress } from "../score/bulk";
+import { visitedToday } from "../score/classview";
 import { parseCommand } from "../score/commands";
+import { commandRoute } from "../score/dispatch";
 import { synthesize, type DemoKind } from "../score/demos";
 import { scoreReading, toAttempt } from "../score/diagnose";
+import { calibrationFor } from "../score/calibration";
 import { LOUD_RMS, sampleNoise } from "../speech/capture";
 import { indianEngineConfigured, listenOnce, playDemo, startLive } from "../speech/stt";
 import { retellScore } from "../score/retell";
@@ -44,7 +49,9 @@ export function Assess() {
   const homeId = queryOf(location.hash).get("home");
   const homeStudent = db.students.find((student) => student.id === homeId) ?? null;
   const chosen = homeStudent ?? db.students.find((student) => student.id === queryOf(location.hash).get("student")) ?? null;
-  const [step, setStep] = useState<Step>(chosen ? (db.demoMode ? "pick" : "noise") : "command");
+  const bulkIndex = queryOf(location.hash).get("bulk") === "1" ? Number(queryOf(location.hash).get("i") ?? 0) : -1;
+  const bulk = bulkIndex >= 0;
+  const [step, setStep] = useState<Step>(chosen ? (db.demoMode && !bulk ? "pick" : "noise") : "command");
   const [text, setText] = useState("");
   const [demo, setDemo] = useState<DemoKind | "live">(db.demoMode ? "strong" : "live");
   const [pickedStudent, setPickedStudent] = useState<string | null>(chosen?.id ?? null);
@@ -85,6 +92,13 @@ export function Assess() {
       : [];
   const passage = choices.find((item) => item.id === passageId) ?? choices[0];
 
+  const absentToday = new Set(db.students.filter((s) => visitedToday(db.absences, s.id)).map((s) => s.id));
+  function nextInBulk() {
+    const n = bulkNext(db.students, absentToday, bulkIndex);
+    go(n < 0 ? "#/class" : bulkHash(db.students, n));
+  }
+  const progress = bulk ? bulkProgress(db.students, absentToday, bulkIndex) : null;
+
   function begin(nextStudent: Student, nextLevel: Level) {
     setPickedStudent(nextStudent.id);
     setPickedLevel(nextLevel);
@@ -123,6 +137,7 @@ export function Assess() {
     const tokens = tokenizePassage(passage.text);
     const variants = db.variants;
     const lang = student.lang;
+    const accepted = calibrationFor(db, lang).accepted;
     const useDemo = db.demoMode && demo !== "live";
     bag.current.words = [];
     bag.current.finished = false;
@@ -156,7 +171,7 @@ export function Assess() {
       setWords(heard);
       setSavedAudio(audioId);
       bag.current.words = heard;
-      const preview = scoreReading({ passage, words: heard, variants });
+      const preview = scoreReading({ passage, words: heard, variants, accepted });
       const ask = !preview.unclear && (passage.questions?.length ?? 0) > 0 && passage.level !== "letters" && passage.level !== "words";
       if (!ask) commit(preview, heard, audioId);
       else {
@@ -202,6 +217,7 @@ export function Assess() {
               passage,
               words: bag.current.words,
               variants,
+              accepted,
             }).alignment;
             if (aligned.length > 0 && aligned.every((token) => token.status !== "unread")) void finish();
           },
@@ -268,6 +284,7 @@ export function Assess() {
       words: bag.current.words,
       answers: next,
       variants: db.variants,
+      accepted: calibrationFor(db, student.lang).accepted,
     });
     if (passage.level === "paragraph" || passage.level === "story") {
       pending.current = score;
@@ -329,8 +346,31 @@ export function Assess() {
     void speak(line, student.lang);
   }, [step, attempt, student, homeStudent, db.attempts, passage?.level]);
 
+  // Bulk mode: move on to the next child a few seconds after a good result is saved.
+  useEffect(() => {
+    if (!bulk || step !== "child" || !attempt || attempt.unclear) return;
+    const timer = window.setTimeout(nextInBulk, 9000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bulk, step, attempt]);
+
   return (
     <main className="min-h-screen">
+      {progress ? (
+        <div className="flex items-center justify-between gap-2 bg-indigo px-3 py-2 text-chalk" data-testid="bulk-bar">
+          <span className="text-[18px] font-semibold">
+            {t("{d} of {n} done", { d: progress.done + (step === "child" && attempt && !attempt.unclear ? 1 : 0), n: progress.total })}
+          </span>
+          <span className="flex gap-2">
+            <button type="button" className="tap rounded-[10px] border border-chalk px-3 text-[16px]" onClick={nextInBulk}>
+              {step === "child" ? t("Next child") : t("Skip")}
+            </button>
+            <button type="button" className="tap rounded-[10px] border border-chalk px-3 text-[16px]" onClick={() => go("#/class")}>
+              {t("Stop")}
+            </button>
+          </span>
+        </div>
+      ) : null}
       {step === "command" ? (
         <>
           <Top title={t("Start a check")} onBack={() => go("#/class")} />
@@ -349,6 +389,12 @@ export function Assess() {
             >
               3B, Ravi ka story test start karo
             </button>
+            <CommandBar
+              onCommand={(cmd, said) => {
+                const route = commandRoute(cmd, null);
+                go(route ?? `#/class?cmd=${encodeURIComponent(said)}`);
+              }}
+            />
             {parsed.ready && student && level ? null : (
             <div className="grid grid-cols-3 gap-2" data-testid="command-chips">
               <CommandChip label={t("Class")} value={parsed.classId ? parsed.classId.toUpperCase() : "—"} on={Boolean(parsed.classId)} />
@@ -632,7 +678,7 @@ function ChildResult({
             {unclearSpeech(student.lang)}
           </p>
           <SpeakerButton onClick={() => void speak(unclearSpeech(student.lang), student.lang)} />
-          <BigButton onClick={() => go(home ? `#/home/${student.id}` : "#/test")}>{t("Try again")}</BigButton>
+          <BigButton onClick={() => go(home ? `#/home/${student.id}` : location.hash.includes("bulk=1") ? location.hash : "#/test")}>{t("Try again")}</BigButton>
         </>
       ) : (
         <>

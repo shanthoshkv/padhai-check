@@ -13,17 +13,23 @@ import { useT } from "../i18n";
 import { useStore } from "../store";
 import type { Diagnosis, Passage, Student, Word } from "../types";
 import { DIAGNOSIS_NAME } from "../types";
+import { PrintSheets } from "./PrintSheets";
 import { BigButton, Plant, ReadingPane, Stars, Top, starCount } from "../ui";
 
 const MODES: Diagnosis[] = ["decoding", "speed", "phrasing", "comprehension"];
 
 export function Practice({ id }: { id?: string }) {
   const { db } = useStore();
+  const { t } = useT();
+  if (!id && queryOf(location.hash).get("print") === "1") return <PrintSheets />;
   if (!id) {
     return (
       <main>
         <Top title="Practice" onBack={() => go("#/class")} />
         <div className="grid gap-2 pl-14 pr-4 py-4">
+          <BigButton testId="print-sheets" onClick={() => go("#/practice?print=1")}>
+            {t("Print sheets")}
+          </BigButton>
           {db.students.map((student) => (
             <BigButton key={student.id} tone="paper" onClick={() => go(`#/practice/${student.id}`)}>
               <span lang={student.lang}>{student.name}</span>

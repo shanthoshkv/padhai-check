@@ -5,6 +5,7 @@ import { cleanStory } from "../score/notes";
 import { listenOnce } from "../speech/stt";
 import { DikshaLinks } from "./Curriculum";
 import { useT } from "../i18n";
+import { STORIES } from "../stories";
 import { useStore } from "../store";
 import type { Lang, Level, Passage, Question } from "../types";
 import { LEVELS, LEVEL_NAME } from "../types";
@@ -158,6 +159,21 @@ export function Content() {
                   <button type="button" className="tap text-redpen" onClick={() => confirm(`Delete "${p.title}"?`) && update((cur) => ({ ...cur, passages: cur.passages.filter((x) => x.id !== p.id) }))}>{t("Delete")}</button>
                 ) : null}
               </div>
+            </li>
+          ))}
+        </ul>
+        <h2 className="mt-2 text-[20px] font-bold">{t("Story library")}</h2>
+        <ul className="grid gap-2" data-testid="story-library">
+          {STORIES.filter((x) => (lang === "all" || x.lang === lang) && (level === "all" || x.level === level)).map((x) => (
+            <li key={x.id} className="row grid gap-1 py-2" lang={x.lang}>
+              <div className="text-[19px] font-semibold"><span aria-hidden="true">{x.pic}</span> {x.title}</div>
+              <div className="text-[16px] text-ink/70">{LANGS.find((l) => l.id === x.lang)!.label} · {t(LEVEL_NAME[x.level])}</div>
+              <p className="text-[18px]">{x.text}</p>
+              <details className="text-[17px]">
+                <summary className="tap cursor-pointer font-semibold text-indigo">{t("Question")}</summary>
+                <p>{x.questions[0].prompt}</p>
+                <p className="font-bold text-leaf">{t("Answer")}: {x.answer}</p>
+              </details>
             </li>
           ))}
         </ul>

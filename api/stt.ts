@@ -16,16 +16,47 @@ function base64(buf: ArrayBuffer): string {
   return btoa(bin);
 }
 
+const MAX_BYTES = 2 * 1024 * 1024;
+const LIMIT = 20;
+const WINDOW_MS = 10 * 60 * 1000;
+// ponytail: in-memory per edge instance, so the real cap is looser; move to a KV/Upstash limiter if abused.
+const hits = new Map<string, number[]>();
+
+const hostOf = (u: string | null) => { try { return u ? new URL(u).host : ""; } catch { return ""; } };
+
+// Pure pre-checks (method, origin, declared size, rate limit); returns a Response to short-circuit, else null.
+export function guard(req: Request, now = Date.now()): Response | null {
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  const from = hostOf(req.headers.get("origin")) || hostOf(req.headers.get("referer"));
+  const allowed = [req.headers.get("host") ?? new URL(req.url).host, ...(process.env.ALLOWED_ORIGINS ?? "").split(",").map((o) => hostOf(o.trim()) || o.trim())];
+  if (!from || !allowed.includes(from)) return json({ error: "forbidden origin" }, 403);
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BYTES) return json({ error: "audio too large" }, 413);
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+  if (recent.length >= LIMIT) {
+    return new Response(JSON.stringify({ error: "rate limited" }), {
+      status: 429,
+      headers: { "Content-Type": "application/json", "Retry-After": String(Math.ceil((recent[0] + WINDOW_MS - now) / 1000)) },
+    });
+  }
+  recent.push(now);
+  hits.set(ip, recent);
+  if (hits.size > 5000) for (const [k, v] of hits) if (now - v[v.length - 1] > WINDOW_MS) hits.delete(k);
+  return null;
+}
+
 export default async function handler(req: Request): Promise<Response> {
   const userID = process.env.BHASHINI_USER_ID;
   const ulcaApiKey = process.env.BHASHINI_API_KEY;
   if (!userID || !ulcaApiKey) return json({ error: "Bhashini is not configured" }, 501);
-  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  const blocked = guard(req);
+  if (blocked) return blocked;
   const lang = new URL(req.url).searchParams.get("lang") ?? "en";
   if (!["kn", "hi", "en"].includes(lang)) return json({ error: "bad lang" }, 400);
   try {
     const audio = await req.arrayBuffer();
     if (!audio.byteLength) return json({ error: "no audio" }, 400);
+    if (audio.byteLength > MAX_BYTES) return json({ error: "audio too large" }, 413);
     const cfg = await fetch(CONFIG_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", userID, ulcaApiKey },

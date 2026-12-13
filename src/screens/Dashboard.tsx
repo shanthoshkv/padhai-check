@@ -1,13 +1,15 @@
-import { useState } from "react";
-import { heatmap, trend, whoNeedsMe } from "../score/classview";
+import { useEffect, useState } from "react";
+import { CommandBar } from "../commandbar";
+import { bulkFirst, bulkHash } from "../score/bulk";
+import { commandRoute } from "../score/dispatch";
+import { heatmap, trend, visitedToday, whoNeedsMe } from "../score/classview";
 import { ASER_LEVELS, nipunTarget, aserLevel, aserLine, type AserLevel } from "../score/aser";
-import { parseAddStudent, parseTeacherCommand, parseVisit, romanize } from "../score/commands";
+import { parseAddStudent, parseTeacherCommand, parseVisit, romanize, type TeacherCommand } from "../score/commands";
 import { earlyWarnings } from "../score/warning";
 import { suggestNext, soundParts } from "../score/curriculum";
 import { generatePractice } from "../score/generate";
 import { groupByNeed, pairReaders, soundOfWeek } from "../score/groups";
-import { listenOnce } from "../speech/stt";
-import { go } from "../router";
+import { go, queryOf } from "../router";
 import { addAbsence, addStudent, addVisit, latestCheck } from "../storage";
 import { needLineT, useT } from "../i18n";
 import { useStore } from "../store";
@@ -35,8 +37,6 @@ export function Dashboard() {
   const [childText, setChildText] = useState("");
   const [notice, setNotice] = useState("");
   const [weakOnly, setWeakOnly] = useState(false);
-  const [heard, setHeard] = useState("");
-  const [listening, setListening] = useState(false);
   const [filterOn, setFilterOn] = useState(false);
   const [below, setBelow] = useState<AserLevel | null>(null);
   const [nextFor, setNextFor] = useState<{ student: string; passage: Passage } | null>(null);
@@ -61,23 +61,26 @@ export function Dashboard() {
   const chosen = cells.find((cell) => cell.sound === sound);
   const maxCount = Math.max(1, ...cells.map((cell) => cell.count));
 
-  async function listen() {
-    setListening(true);
-    const text = await listenOnce("en", 6000);
-    setListening(false);
-    setHeard(text);
+  function startBulk() {
+    const absent = new Set(db.students.filter((s) => visitedToday(db.absences, s.id)).map((s) => s.id));
+    const i = bulkFirst(db.students, absent);
+    if (i < 0) return setNotice(t("No one to check today."));
+    go(bulkHash(db.students, i));
+  }
+
+  function run(cmd: TeacherCommand) {
     setSaved(false);
     setNextFor(null);
-    const cmd = parseTeacherCommand(text, db.students);
-    if (!cmd) return setNotice(t("Did not understand. Try: next child, mark Ravi absent, show weak readers, who is below word level, make practice for ka sound, what should Ravi read next, open syllabus."));
+    const route = commandRoute(cmd, needs[0]?.student.id ?? null);
+    if (route) {
+      setNotice(cmd.kind === "open" ? `Opening ${cmd.label}.` : `Opening check for ${needs[0].student.name}.`);
+      return go(route);
+    }
     if (cmd.kind === "filter") {
       setBelow(cmd.level);
       setFilterOn(true);
       setNotice("");
       document.getElementById("below-filter")?.scrollIntoView();
-    } else if (cmd.kind === "open") {
-      setNotice(`Opening ${cmd.label}.`);
-      go(cmd.to);
     } else if (cmd.kind === "readnext") {
       const passage = suggestNext(cmd.student, db);
       setNextFor(passage ? { student: cmd.student.id, passage } : null);
@@ -98,17 +101,25 @@ export function Dashboard() {
       setWeakOnly(true);
       setNotice(t("Showing weak readers."));
       document.getElementById("by-diagnosis")?.scrollIntoView();
-    } else if (needs[0]) {
-      setNotice(`Opening check for ${needs[0].student.name}.`);
-      go(`#/test?student=${needs[0].student.id}`);
     } else setNotice(t("No one needs you today."));
   }
+
+  // Commands forwarded from the Assess screen arrive as #/class?cmd=...
+  useEffect(() => {
+    const text = queryOf(location.hash).get("cmd");
+    if (!text) return;
+    history.replaceState(null, "", "#/class");
+    const cmd = parseTeacherCommand(text, db.students);
+    if (cmd) run(cmd);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <main data-testid="dashboard" className="pb-4">
       <Top title={t("Class {c}", { c: "3B" })} onBack={() => go("#/")} />
-      <div className="pl-14 pr-4 pt-3">
+      <div className="grid gap-3 pl-14 pr-4 pt-3">
         <LangSwitch />
+        <CommandBar onCommand={(cmd) => run(cmd)} />
       </div>
       <div className="grid gap-5 pl-14 pr-4 py-4">
         <section>
@@ -222,12 +233,9 @@ export function Dashboard() {
         <BigButton testId="start-check" onClick={() => go("#/test")}>
           {t("Start a check")}
         </BigButton>
-        <div>
-          <BigButton tone="paper" onClick={() => void listen()}>
-            {listening ? t("Listening...") : t("Voice command")}
-          </BigButton>
-          {heard ? <p className="mt-1 text-[16px]">{t("Heard: {x}", { x: heard })}</p> : null}
-        </div>
+        <BigButton testId="check-class" tone="paper" onClick={() => startBulk()}>
+          {t("Check whole class")}
+        </BigButton>
 
         <section className="grid gap-3" id="by-diagnosis">
           <h2 className="text-[22px] font-bold text-indigo">{t("The class")}</h2>

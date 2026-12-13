@@ -1,0 +1,50 @@
+{
+ "_note": "synthetic: replace with real recordings",
+ "passage": "The cat sat on the mat.",
+ "sttWords": [
+  {
+   "text": "the",
+   "start": 0.4,
+   "end": 0.8,
+   "confidence": 0.9
+  },
+  {
+   "text": "cat",
+   "start": 1.0,
+   "end": 1.4,
+   "confidence": 0.9
+  },
+  {
+   "text": "sat",
+   "start": 1.6,
+   "end": 2.0,
+   "confidence": 0.9
+  },
+  {
+   "text": "on",
+   "start": 2.2,
+   "end": 2.6,
+   "confidence": 0.9
+  },
+  {
+   "text": "a",
+   "start": 2.8,
+   "end": 3.2,
+   "confidence": 0.9
+  },
+  {
+   "text": "mat",
+   "start": 3.4,
+   "end": 3.8,
+   "confidence": 0.9
+  }
+ ],
+ "teacherLabels": [
+  "correct",
+  "correct",
+  "correct",
+  "correct",
+  "correct",
+  "correct"
+ ]
+}

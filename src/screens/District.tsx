@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { go } from "../router";
-import { demoDistrict, districtCsv, parseSchoolFile, rollup, type SchoolFile } from "../score/school";
+import { classCsv, demoDistrict, parseSchoolFile, rollup, type SchoolFile } from "../score/school";
 import { NAS_COMPARE, SAMPLE_UDISE, reporting, vskExport } from "../score/gov";
-import { nipunTarget } from "../score/aser";
+import { ASER_LEVELS, nipunTarget } from "../score/aser";
+import { SYNTH_LABEL } from "../synth";
+import { SchoolDrill } from "./Drill";
 import { schoolFlags } from "../score/anomaly";
 import { COST, costPerChild, inr } from "../score/cost";
 import { useT } from "../i18n";
@@ -13,6 +15,7 @@ export function District() {
   const { t } = useT();
   const [schools, setSchools] = useState<SchoolFile[]>([]);
   const [msg, setMsg] = useState("");
+  const [sel, setSel] = useState<{ school: string; cls: string } | null>(null);
 
   // a school file replaces the earlier copy of the same school
   const merge = (add: SchoolFile[]) => setSchools((cur) => [...cur.filter((s) => !add.some((a) => a.school === s.school)), ...add]);
@@ -38,7 +41,7 @@ export function District() {
       <Top title={t("District view")} onBack={() => go("#/")} />
       <div className="grid gap-5 py-4 pl-14 pr-4">
         <p className="text-[16px]">Open the school files head teachers saved. Schools are ranked by children at or above NIPUN (Grade 3: {nipunTarget(3)} WCPM).</p>
-        <div className="no-print grid gap-2 sm:grid-cols-4">
+        <div className="no-print grid gap-2 sm:grid-cols-5">
           <label className="tap flex cursor-pointer items-center justify-center rounded-[10px] bg-indigo px-4 text-[19px] font-semibold text-chalk">
             {t("Open school files")}
             <input type="file" multiple accept=".json,application/json" className="sr-only" data-testid="district-files" onChange={(e) => { void open(e.target.files); e.target.value = ""; }} />
@@ -46,10 +49,13 @@ export function District() {
           <BigButton tone="paper" onClick={() => merge(demoDistrict())} testId="district-demo">
             Load demo district
           </BigButton>
-          <BigButton tone="paper" onClick={() => schools.length && download("padhai-district.csv", districtCsv(ranked.map((x) => x.s)), "text/csv")}>
+          <BigButton tone="paper" onClick={() => schools.length && download("padhai-district-classes.csv", classCsv(ranked.map((x) => x.s)), "text/csv")}>
             Download CSV
           </BigButton>
-          <BigButton tone="red" onClick={() => setSchools([])}>
+          <BigButton tone="paper" onClick={() => schools.length && window.print()} testId="district-print">
+            {t("Print district report")}
+          </BigButton>
+          <BigButton tone="red" onClick={() => { setSchools([]); setSel(null); }}>
             Clear
           </BigButton>
         </div>
@@ -110,7 +116,9 @@ export function District() {
                 <li key={s.school} className="grid items-center gap-2 border-b border-indigo/15 pb-3 sm:grid-cols-[2rem_1.2fr_5rem_1.6fr_auto]">
                   <span className="text-[22px] font-bold text-indigo">{i + 1}</span>
                   <span className="text-[19px] font-semibold">
-                    {s.school}
+                    <button type="button" className="text-left underline decoration-dotted" onClick={() => setSel(sel?.school === s.school ? null : { school: s.school, cls: "" })} aria-expanded={sel?.school === s.school} data-testid="district-school">
+                      {s.school}
+                    </button>
                     {schoolFlags(s.classes).map((f) => (
                       <span key={f} className="ml-2 inline-block rounded-[6px] bg-marigold/25 px-2 align-middle text-[13px] font-semibold" title={t("Data-quality check, not an accusation. Real gains happen; please verify the entries.")}>
                         {t("Check this data")}: {f}
@@ -123,12 +131,48 @@ export function District() {
                   <button type="button" className="no-print text-[14px] text-redpen underline" onClick={() => setSchools(schools.filter((x) => x !== s))}>
                     Remove
                   </button>
+                  {sel?.school === s.school ? <div className="sm:col-span-5"><SchoolDrill s={s} cls={sel.cls} onClass={(cls) => setSel({ school: s.school, cls })} /></div> : null}
                 </li>
               ))}
             </ol>
+            <Report schools={ranked.map((x) => x.s)} all={all} />
           </>
         )}
       </div>
     </main>
+  );
+}
+
+/** Print-only district report (hidden on screen). */
+function Report({ schools, all }: { schools: SchoolFile[]; all: ReturnType<typeof rollup> }) {
+  const { t } = useT();
+  const demo = schools.some((s) => SAMPLE_UDISE.includes(s.udise ?? ""));
+  const flags = schools.flatMap((s) => schoolFlags(s.classes).map((f) => `${s.school}, ${f}`));
+  return (
+    <div id="district-report" data-testid="district-report">
+      <style>{`@media screen{#district-report{display:none}}@media print{body *{visibility:hidden}#district-report,#district-report *{visibility:visible}#district-report{position:absolute;left:0;top:0;width:100%;color:#000;font-size:12pt}#district-report table{width:100%;border-collapse:collapse}#district-report th,#district-report td{border:1px solid #000;padding:2px 6px;text-align:left}}`}</style>
+      <h1 className="text-[22px] font-bold">{t("Padhai Check: district report")}</h1>
+      <p>{new Date().toLocaleDateString()} · {schools.length} {t("schools")}, {all.children} {t("children")}, {all.assessed} {t("assessed")} · {all.pct}% {t("at NIPUN target")}</p>
+      <table>
+        <thead>
+          <tr><th>UDISE+</th><th>{t("School")}</th><th>{t("Classes")}</th><th>{t("Assessed")}</th><th>% NIPUN</th>{ASER_LEVELS.map((l) => <th key={l}>{l}</th>)}</tr>
+        </thead>
+        <tbody>
+          {schools.map((s) => {
+            const r = rollup(s.classes);
+            return (
+              <tr key={s.school}>
+                <td>{s.udise ?? ""}</td><td>{s.school}</td><td>{s.classes.length}</td><td>{r.assessed}</td><td>{r.pct}%</td>
+                {r.aser.map((n, i) => <td key={i}>{n}</td>)}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <h2 className="mt-3 text-[16px] font-bold">{t("Flagged items")}</h2>
+      <p>{t("Flags are prompts to double-check, not accusations.")}</p>
+      <ul className="list-disc pl-5">{flags.length ? flags.map((f) => <li key={f}>{f}</li>) : <li>{t("None")}</li>}</ul>
+      {demo ? <p className="mt-3 font-semibold">{SYNTH_LABEL}</p> : null}
+    </div>
   );
 }

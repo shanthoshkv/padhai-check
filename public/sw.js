@@ -1,7 +1,13 @@
-const CACHE = "padhai-check-v2";
+const CACHE = "padhai-check-v3";
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(["/", "/manifest.webmanifest"])));
+  event.waitUntil(
+    caches.open(CACHE).then(async (cache) => {
+      await cache.addAll(["/", "/manifest.webmanifest"]);
+      // hero demo clips (~530 KB): best effort, never fail install
+      await Promise.allSettled(["ananya-day1", "ananya-today", "manju-today"].map((n) => cache.add(`/audio/${n}.mp3`)));
+    }),
+  );
   self.skipWaiting();
 });
 

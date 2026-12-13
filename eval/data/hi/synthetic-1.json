@@ -1,0 +1,44 @@
+{
+ "_note": "synthetic: replace with real recordings",
+ "passage": "राम खेत में पानी देता है।",
+ "sttWords": [
+  {
+   "text": "राम",
+   "start": 0.4,
+   "end": 0.8,
+   "confidence": 0.9
+  },
+  {
+   "text": "खेत",
+   "start": 1.0,
+   "end": 1.4,
+   "confidence": 0.9
+  },
+  {
+   "text": "में",
+   "start": 1.6,
+   "end": 2.0,
+   "confidence": 0.9
+  },
+  {
+   "text": "पानी",
+   "start": 2.2,
+   "end": 2.6,
+   "confidence": 0.9
+  },
+  {
+   "text": "देता",
+   "start": 2.8,
+   "end": 3.2,
+   "confidence": 0.9
+  }
+ ],
+ "teacherLabels": [
+  "correct",
+  "correct",
+  "correct",
+  "correct",
+  "correct",
+  "unread"
+ ]
+}

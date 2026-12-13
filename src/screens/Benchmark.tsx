@@ -1,6 +1,7 @@
 import { go } from "../router";
 import { anonCsv } from "../score/anon";
-import { STATUSES, benchmark, coaching, trust } from "../score/benchmark";
+import { LOW_N, STATUSES, benchmark, coaching, trust } from "../score/benchmark";
+import { calibrationReport, learnByLang } from "../score/calibration";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import { LEVEL_NAME } from "../types";
@@ -16,6 +17,8 @@ export function Benchmark() {
     .map((attempt) => ({ attempt, lang: db.passages.find((p) => p.id === attempt.passageId)?.lang ?? db.students.find((s) => s.id === attempt.studentId)?.lang ?? "en" }));
   const r = benchmark(items);
   const tr = trust(r);
+  const cal = calibrationReport(items, LOW_N);
+  const learned = learnByLang(items.filter((i) => i.attempt.reviewed));
   const pending = items.filter((item) => !item.attempt.reviewed);
 
   function download() {
@@ -87,6 +90,19 @@ export function Benchmark() {
                 {Object.entries(r.byLang).map(([lang, t]) => (
                   <li key={lang}>
                     {lang}: {pct(t.agreement)} agreement · {t.attempts} readings · {t.words} words
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section data-testid="calibration">
+              <h2 className="text-[22px] font-bold">{t("Calibration from your corrections")}</h2>
+              <p className="text-[16px] text-ink/70">{t("When you repeatedly accept the same near-miss as correct, the app can learn it for that language. Tested on readings it did not learn from.")}</p>
+              <ul className="text-[18px]">
+                {cal.map((c) => (
+                  <li key={c.lang}>
+                    {c.lang.toUpperCase()}: {pct(c.before)} {"→"} {pct(c.after)} {t("agreement")}
+                    {c.pairs ? <> · {t("Calibrated from {n} teacher corrections", { n: c.n })}: {learned[c.lang]!.pairs.map((p) => `${p.heard}→${p.word}`).join(", ")}</> : <> · {t("Not enough repeated corrections yet")}</>}
+                    {c.low ? <div className="text-[14px] font-semibold text-marigold">{t("Too few words to trust this yet; treat it as a hint.")}</div> : null}
                   </li>
                 ))}
               </ul>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, raStart } from "../readalong";
+import { advance, raStart, sentenceOf } from "../readalong";
 import { tokenizePassage } from "./align";
 
 const toks = tokenizePassage("the cat sat on the mat today");
@@ -21,5 +21,12 @@ describe("read-along advance", () => {
     const b = advance(toks, ["the", "zzz", "cat"], a);
     expect(b.cursor).toBe(2);
     expect(b.seen).toBe(3);
+  });
+  it("sentenceOf counts sentences by cursor", () => {
+    const t2 = tokenizePassage("a b. c d? e f");
+    expect(sentenceOf(t2, 0)).toEqual({ n: 1, total: 3 });
+    expect(sentenceOf(t2, 2)).toEqual({ n: 2, total: 3 });
+    expect(sentenceOf(t2, 5)).toEqual({ n: 3, total: 3 });
+    expect(sentenceOf(tokenizePassage("a b."), 2)).toEqual({ n: 1, total: 1 });
   });
 });

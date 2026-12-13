@@ -1,6 +1,10 @@
 import type { AlignedToken, PassageToken, VariantPair, Word } from "../types";
 import { fold, foldedMatch, wordsMatch } from "./normalize";
 
+/** Teacher-learned "heard>expected" pairs (folded), see calibration.ts. */
+export type Accepted = ReadonlySet<string>;
+export const pairKey = (heard: string, want: string) => `${fold(heard)}>${fold(want)}`;
+
 export function tokenizePassage(text: string): PassageToken[] {
   const tokens: PassageToken[] = [];
   const re = /[\p{L}\p{M}\p{N}]+|[.,?!।]/gu;
@@ -30,11 +34,13 @@ export function alignReading(
   passage: PassageToken[],
   words: Word[],
   variants: VariantPair[] = [],
+  accepted?: Accepted,
 ): AlignedToken[] {
   const n = passage.length;
   const m = words.length;
   const want = passage.map((token) => fold(token.word, variants));
   const heard = words.map((word) => fold(word.text, variants));
+  const same = (h: string, w: string) => foldedMatch(h, w) || (accepted?.has(`${h}>${w}`) ?? false);
   const dp: number[][] = Array.from({ length: n + 1 }, () => Array(m + 1).fill(0));
   const back: ("M" | "D" | "I")[][] = Array.from({ length: n + 1 }, () => Array(m + 1).fill("M"));
 
@@ -49,7 +55,7 @@ export function alignReading(
 
   for (let i = 1; i <= n; i++) {
     for (let j = 1; j <= m; j++) {
-      const matched = foldedMatch(heard[j - 1], want[i - 1]);
+      const matched = same(heard[j - 1], want[i - 1]);
       const diag = dp[i - 1][j - 1] + (matched ? 0 : 1);
       const del = dp[i - 1][j] + 1;
       const ins = dp[i][j - 1] + 1;
@@ -78,7 +84,7 @@ export function alignReading(
         kind: "take",
         pi: i - 1,
         ti: j - 1,
-        matched: foldedMatch(heard[j - 1], want[i - 1]),
+        matched: same(heard[j - 1], want[i - 1]),
       });
       i -= 1;
       j -= 1;

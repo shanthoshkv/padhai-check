@@ -31,6 +31,21 @@ export function advance(tokens: PassageToken[], heard: string[], prev: RaState, 
   return { cursor, seen: heard.length, statuses };
 }
 
+/** 1-based sentence the cursor is in, and the sentence count. A sentence ends at . ? ! */
+export function sentenceOf(tokens: PassageToken[], cursor: number): { n: number; total: number } {
+  const end = (k: number) => tokens[k].punct === "." || tokens[k].punct === "?" || tokens[k].punct === "!";
+  let n = 1;
+  let total = 0;
+  tokens.forEach((_, k) => {
+    if (end(k)) {
+      total++;
+      if (k < cursor) n++;
+    }
+  });
+  if (!tokens.length || !end(tokens.length - 1)) total++;
+  return { n: Math.min(n, total), total };
+}
+
 const CLS: Record<RaStatus, string> = {
   read: "text-leaf underline decoration-leaf decoration-2 underline-offset-4",
   skipped: "text-marigold underline decoration-marigold decoration-dotted decoration-2 underline-offset-4",
@@ -63,8 +78,10 @@ export function ReadAlong({
   const cur = live.cursor;
   const curRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    curRef.current?.scrollIntoView({ block: "nearest" });
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    curRef.current?.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
   }, [cur]);
+  const sent = sentenceOf(tokens, cur);
   const done = live.statuses.filter((s) => s === "read").length;
   return (
     <div data-testid="reading" lang={lang}>
@@ -73,7 +90,10 @@ export function ReadAlong({
           {nudgeText}
         </p>
       ) : null}
-      <p role="status" aria-live="polite" className="mb-2 text-[16px] font-semibold text-indigo">
+      <p role="status" aria-live="polite" className="sr-only" data-testid="ra-sentence">
+        {t("Sentence {n} of {total}", { n: sent.n, total: sent.total })}
+      </p>
+      <p className="mb-2 text-[16px] font-semibold text-indigo">
         {t("Reading… {n} of {total} words", { n: done, total: tokens.length })}
       </p>
       <p aria-live="off" className="page text-left text-[32px] leading-[1.9]">

@@ -31,7 +31,23 @@ export interface ClassSummary {
   attention: Attn[];
   /** Median WCPM per check round (one point per calendar day with checks), oldest first. Feeds the anomaly jump rules. */
   history?: HistoryPoint[];
+  /** Absent in files saved by older versions. */
+  dist?: Dist;
 }
+
+/** Anonymised per-child distribution: counts only, no names, no ids. */
+export interface Dist {
+  /** children per WCPM band, see WCPM_BANDS */
+  wcpm: number[];
+  /** children per diagnosis, in DIAGNOSES order (decoding, speed, phrasing, comprehension) */
+  diagnoses: number[];
+  /** children with no check in the last 7 days (never checked included) */
+  unheard7: number;
+}
+
+/** Lower edge of each WCPM band; the last band is open-ended. */
+export const WCPM_BANDS = [0, 15, 30, 45, 60, 75, 90];
+export const bandLabel = (i: number) => (i === WCPM_BANDS.length - 1 ? `${WCPM_BANDS[i]}+` : `${WCPM_BANDS[i]}-${WCPM_BANDS[i + 1] - 1}`);
 
 export interface HistoryPoint {
   at: number;
@@ -73,13 +89,17 @@ export function summarizeClass(db: DB, now = Date.now()): ClassSummary {
   const diagnoses: Diagnosis[] = [];
   const attn: Attn[] = [];
   let atNipun = 0;
+  const wband = WCPM_BANDS.map(() => 0);
+  let unheard7 = 0;
   for (const student of db.students) {
     const check = latestCheck(db, student.id);
+    if (!check || +new Date(check.at) < now - 7 * DAY) unheard7++;
     if (!check || check.unclear) continue;
     // Same rule as the Student and teacher cards, so the numbers agree everywhere.
     const level = aserLevel(check.levelAssigned, check.accuracy);
     aser[ASER_LEVELS.indexOf(level)]++;
     wcpms.push(check.wcpm);
+    wband[WCPM_BANDS.filter((e) => check.wcpm >= e).length - 1]++;
     if (check.wcpm >= nipunTarget(meta.grade)) atNipun++; // verify against NIPUN Bharat guidelines
     if (check.diagnosis) diagnoses.push(check.diagnosis);
     attn.push({ name: student.name, wcpm: Math.round(check.wcpm), level, diagnosis: check.diagnosis });
@@ -113,6 +133,7 @@ export function summarizeClass(db: DB, now = Date.now()): ClassSummary {
     aser,
     attention: attn.sort((a, b) => a.wcpm - b.wcpm).slice(0, 5),
     history,
+    dist: { wcpm: wband, diagnoses: DIAGNOSES.map((d) => diagnoses.filter((x) => x === d).length), unheard7: Math.min(unheard7, db.students.length) },
   };
 }
 
@@ -138,6 +159,11 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const parseHistory = (v: unknown): HistoryPoint[] | undefined =>
   Array.isArray(v)
     ? v.slice(0, 40).flatMap((p): HistoryPoint[] => (isObj(p) && typeof p.at === "number" && Number.isFinite(p.at) ? [{ at: p.at, medianWcpm: count(p.medianWcpm) }] : []))
+    : undefined;
+
+const parseDist = (v: unknown): Dist | undefined =>
+  isObj(v) && Array.isArray(v.wcpm) && v.wcpm.length === WCPM_BANDS.length && Array.isArray(v.diagnoses) && v.diagnoses.length === DIAGNOSES.length
+    ? { wcpm: v.wcpm.map(count), diagnoses: v.diagnoses.map(count), unheard7: count(v.unheard7) }
     : undefined;
 
 export function validateSummary(x: unknown): ClassSummary | null {
@@ -166,6 +192,7 @@ export function validateSummary(x: unknown): ClassSummary | null {
     aser,
     attention,
     history: parseHistory(x.history),
+    dist: parseDist(x.dist),
   };
 }
 
@@ -198,6 +225,23 @@ export function districtCsv(schools: SchoolFile[]): string {
     const r = rollup(s.classes);
     return [s.school, s.udise ?? "", s.classes.length, r.children, r.assessed, r.atNipun, r.pct, ...r.aser];
   });
+  return [head, ...rows].map((row) => row.map(cell).join(",")).join("\n");
+}
+
+const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** NIPUN-style CSV: one row per class. Dates are the span of the class's recorded check rounds. */
+export function classCsv(schools: SchoolFile[]): string {
+  const head = ["udise_code", "school", "class", "grade", "children_assessed", ...ASER_LEVELS.map((l) => `pct_${l.toLowerCase()}`), "median_wcpm", "pct_meeting_nipun_target", "first_check_date", "last_check_date"];
+  const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
+  const rows = schools.flatMap((s) =>
+    s.classes.map((c) => [
+      s.udise ?? "", s.school, c.className, c.grade, c.assessed,
+      ...ASER_LEVELS.map((_, i) => pct(c.aser[i], c.assessed)),
+      c.medianWcpm, pct(c.atNipun, c.assessed),
+      c.history?.length ? iso(c.history[0].at) : c.lastActivity.slice(0, 10), c.lastActivity.slice(0, 10),
+    ]),
+  );
   return [head, ...rows].map((row) => row.map(cell).join(",")).join("\n");
 }
 

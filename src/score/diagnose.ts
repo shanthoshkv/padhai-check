@@ -19,6 +19,8 @@ export interface ScoreInput {
   passage: Passage;
   words: Word[];
   variants?: VariantPair[];
+  /** Optional teacher calibration (calibration.ts); show "Calibrated from N" wherever used. */
+  accepted?: ReadonlySet<string>;
   answers?: string[];
 }
 
@@ -167,7 +169,7 @@ export function scoreReading(input: ScoreInput): Score {
     };
   }
 
-  const alignment = alignReading(tokens, kept, variants);
+  const alignment = alignReading(tokens, kept, variants, input.accepted);
   const fluency = markFluency(alignment);
   const pauses = markPauses(alignment);
   const pitch = pitchLabel(alignment);

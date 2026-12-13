@@ -1,8 +1,39 @@
 import { buildSeed } from "./seed";
-import type { Attempt, ClassMeta, DB, Passage, PracticeRecord, Student, VariantPair, Visit, VoiceNote } from "./types";
+import type { AlignedToken, Attempt, ClassMeta, DB, Passage, PracticeRecord, Student, VariantPair, Visit, VoiceNote } from "./types";
 import { romanize } from "./score/commands";
 
 export const STORAGE_KEY = "padhai-check-v1";
+
+const KEEP_FULL = 3;
+const r2 = (n: number | undefined) => (n == null ? n : Math.round(n * 100) / 100);
+
+function slim(t: AlignedToken): AlignedToken {
+  const o = { ...t, start: r2(t.start), end: r2(t.end) };
+  if (!o.pitchRise) delete o.pitchRise;
+  if (!o.hesitationBefore) delete o.hesitationBefore;
+  if (o.status === "correct" && o.heard === o.word) delete o.heard;
+  if (o.start == null) delete o.start;
+  if (o.end == null) delete o.end;
+  return o;
+}
+
+/** Older attempts per student drop the raw STT `words` (nothing reads it after scoring) and round alignment times. Summary fields, alignment statuses and teacher labels stay. */
+export function compactDB(db: DB): DB {
+  const keep = new Set<string>();
+  const byStudent = new Map<string, Attempt[]>();
+  for (const a of db.attempts) byStudent.set(a.studentId, [...(byStudent.get(a.studentId) ?? []), a]);
+  for (const list of byStudent.values()) {
+    list.sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, KEEP_FULL).forEach((a) => keep.add(a.id));
+  }
+  return {
+    ...db,
+    attempts: db.attempts.map((a) =>
+      keep.has(a.id) || a.words.length === 0
+        ? a
+        : { ...a, words: [], alignment: a.alignment.map(slim) },
+    ),
+  };
+}
 
 export function loadDB(): DB {
   try {
@@ -10,27 +41,28 @@ export function loadDB(): DB {
     if (raw) {
       const parsed = JSON.parse(raw) as DB;
       if (parsed?.version === 1 && Array.isArray(parsed.students) && parsed.students.length > 0) {
-        return {
+        return compactDB({
           ...parsed,
           notes: parsed.notes ?? [],
           variants: parsed.variants ?? [],
           visits: parsed.visits ?? [],
           absences: parsed.absences ?? [],
           practices: parsed.practices ?? [],
-        };
+        });
       }
     }
   } catch {
     /* replace a broken save with a fresh class */
   }
+  // Persist the seed after first paint instead of blocking launch (Mela polls loadDB, so it must land soon).
   const db = buildSeed();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  setTimeout(() => { if (!localStorage.getItem(STORAGE_KEY)) saveDB(db); }, 1500);
   return db;
 }
 
 export function saveDB(db: DB): boolean {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(compactDB(db)));
     return true;
   } catch {
     return false;
