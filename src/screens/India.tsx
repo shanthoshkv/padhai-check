@@ -304,7 +304,7 @@ export function India() {
           </div>
           <select
             aria-label={t("State")}
-            className="rounded-[10px] border border-rule bg-paper px-3 py-2 text-[16px]"
+            className="max-w-full rounded-[10px] border border-rule bg-paper px-3 py-2 text-[16px]"
             value={stateCode ?? ""}
             onChange={(e) => void focus(e.target.value || null)}
           >

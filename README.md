@@ -8,6 +8,38 @@ A voice-first reading assessment for India's classrooms. A child reads a passage
 
 Everything runs in the browser. There is no server and no API key, and the class data stays on the device.
 
+## What it does
+
+**Teacher**
+- **Check:** a child reads a passage aloud; the app scores accuracy, speed (WCPM) and pauses, and flags the error type.
+- **Live read-along:** the passage highlights word by word as the child reads.
+- **Class dashboard:** levels, progress over time, children who need attention, and a per-child card with the teacher's own corrections, voice notes and a reading-milestone passport.
+- **Practice groups:** children grouped by need, with generated practice passages and questions.
+- **Voice commands:** dictate a diagnosis or a note instead of typing.
+- **Report:** printable class report, with a class-file backup.
+- **Time saved:** estimate against paper assessment (assumptions, to be calibrated with teachers).
+- **Reading Mela:** big-screen projector view for a school reading day: children checked per class, with a start button.
+
+**Parent and child**
+- **Parent link:** a link or QR with the child's progress, in the parent's language. The link carries the data; nothing is sent to a server.
+- **Home reading:** a child-facing screen for reading practice at home.
+- **Self check:** adult learners (ULLAS-style), students and professionals check their own reading speed and accuracy.
+- **Numeracy:** spoken number questions, scored from what the child says.
+
+**Head teacher, district, state**
+- **School roll-up:** classes in one school, with a UDISE+ style school code.
+- **District view:** schools compared, with data-quality flags (sudden jumps, implausible gains) for double-checking. Flags are not accusations.
+- **India map:** state and district drill-down (`public/geo`) with the weakest districts listed.
+- **Reports aligned to NIPUN / NAS / UDISE+:** includes a mock VSK-style export. The format is a guess, not an official schema.
+- **Benchmark:** how often the app agrees with the teacher's ear, per language.
+- **Curriculum and content:** DIKSHA links, and teacher-made or generated passages.
+
+**Language:** the interface has an English / Hindi / Kannada toggle. Passages can be read in all three.
+
+## Demo data
+
+All demo data is synthetic and deterministic (`src/synth.ts`): about 550 children across 6 schools in a fictional Yelahanka block, built from a fixed seed. No real children. State and district figures on the map are illustrative, not NAS/PARAKH data. The hero demo clips in `public/audio` are synthetic text-to-speech (Kannada), not recordings of children.
+
 ## Run it
 
 **Docker**
@@ -20,7 +52,7 @@ docker compose up --build
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 18 tests
+npm test         # 82 tests
 npm run build    # static site in dist/
 ```
 
@@ -57,7 +89,7 @@ VITE_STT_URL=https://your-stt/transcribe docker compose up --build
 
 ## Stack
 
-React 18, TypeScript, Vite, Tailwind, Vitest. Installable PWA with an offline shell. Served by nginx in Docker.
+React 18, TypeScript, Vite, Tailwind, Vitest. Installable PWA; the service worker (v2) caches the app for offline use. Served by nginx in Docker.
 
 ## Roadmap
 
