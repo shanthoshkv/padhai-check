@@ -13,6 +13,7 @@ Everything runs in the browser. There is no server and no API key, and the class
 ## What it does
 
 **Teacher**
+- **Start:** the first screen asks who you are, then shows only that role's actions. Class setup sits in the teacher list the first time.
 - **Check:** a child reads a passage aloud; the app scores accuracy, speed (WCPM) and pauses, and flags the error type. Classes are grades 1–10. Grade targets use Hasbrouck & Tindal spring ORF norms for English and NIPUN, then provisional Indic rates, for the other languages.
 - **Expression (beta):** pitch, loudness and pace are summarised on the Rasinski scale. The label stays beta until teachers mark agreement.
 - **Words:** a small spaced-repetition bank from glossary words and misreads. The parent link shows how many new words were added this week, not the list.

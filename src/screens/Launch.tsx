@@ -1,15 +1,42 @@
+import { useState, type ReactNode } from "react";
+import { READ_LANGS } from "../langs";
 import { go } from "../router";
 import { indianEngineConfigured } from "../speech/stt";
 import { useStore } from "../store";
 import { useT } from "../i18n";
 import type { ClassMeta, Lang } from "../types";
-import { BigButton, IconBook, IconHouse, LangSwitch } from "../ui";
+import { BigButton, IconBook, IconHare, IconHouse, LangSwitch } from "../ui";
 
-const READ: Lang[] = ["kn", "hi", "en", "ta", "te", "mr"];
+const CLASS_KEY = "padhai-class-set";
+
+const HUBS = {
+  teacher: [
+    ["#/class", "Class", "launch-teacher"],
+    ["#/test", "Check", ""],
+    ["#/report", "Report", ""],
+    ["#/curriculum", "Curriculum", ""],
+    ["#/content", "Passages", ""],
+    ["#/benchmark", "Accuracy check", ""],
+  ],
+  child: [
+    ["#/home", "Reading at home", "launch-home"],
+    ["#/self", "Check my own reading", "launch-self"],
+    ["#/numeracy", "Numbers check", "launch-numeracy"],
+    ["#/practice", "Word practice", ""],
+    ["#/prep", "Exam practice", ""],
+  ],
+  school: [
+    ["#/school", "I'm the head teacher", "launch-school"],
+    ["#/district", "Block / district office", "launch-district"],
+    ["#/india", "India view", "launch-india"],
+  ],
+} as const;
 
 export function Launch() {
   const { db, update, reset } = useStore();
   const { t } = useT();
+  const [role, setRole] = useState<keyof typeof HUBS | null>(null);
+  const [editing, setEditing] = useState(() => localStorage.getItem(CLASS_KEY) !== "1");
   const meta = db.meta ?? { school: "", className: "", grade: 3, teacher: "" };
   function setMeta(patch: Partial<ClassMeta>) {
     update((current) => ({
@@ -17,99 +44,103 @@ export function Launch() {
       meta: { school: "", className: "", grade: 3, teacher: "", ...current.meta, ...patch },
     }));
   }
+  function openTeacher() {
+    setRole("teacher");
+  }
   return (
-    <main className="flex min-h-screen flex-col pl-14 pr-4 py-8">
-      <p className="text-[40px] font-bold leading-tight text-indigo" lang="kn">
-        ಪಢಾಯಿ ಚೆಕ್
-      </p>
-      <h1 className="mt-1 text-[26px] font-semibold leading-tight">Padhai Check</h1>
-      <p className="mt-3 max-w-[22ch] text-[19px] leading-snug">{t("Listen for a minute. See who needs you, and why.")}</p>
-      <div className="mt-4">
+    <main className="flex min-h-screen flex-col pl-14 pr-4 py-4">
+      <header className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-[26px] font-bold leading-tight text-indigo" lang="kn">ಪಢಾಯಿ ಚೆಕ್</p>
+          <h1 className="text-[18px] font-semibold leading-tight">Padhai Check</h1>
+        </div>
         <LangSwitch />
+      </header>
+      <p className="mt-2 text-[15px] leading-snug">{t("Listen for a minute. See who needs you, and why.")}</p>
+      <h2 className="mt-4 text-[18px] font-semibold">{t("Who are you?")}</h2>
+      <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3">
+        <RoleCard testId="launch-role-teacher" icon={<IconBook />} title={t("Teacher")} line={t("Check reading. See who needs help.")} on={role === "teacher"} onClick={openTeacher} />
+        <RoleCard testId="launch-role-child" icon={<IconHouse />} title={t("Child and parent")} line={t("Read, speak and practise at home.")} on={role === "child"} onClick={() => setRole("child")} />
+        <RoleCard testId="launch-role-school" icon={<IconHare />} title={t("School and district")} line={t("Compare classes and schools.")} on={role === "school"} onClick={() => setRole("school")} />
       </div>
-      <form className="mt-4 grid gap-2" data-testid="class-setup" onSubmit={(event) => event.preventDefault()}>
-        <label className="text-[16px] font-semibold">
-          {t("Class name")}
-          <input className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={meta.className} onChange={(event) => setMeta({ className: event.target.value.slice(0, 20) })} />
-        </label>
-        <label className="text-[16px] font-semibold">
-          {t("Grade")}
-          <select className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={meta.grade} onChange={(event) => setMeta({ grade: Number(event.target.value) })}>
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((grade) => <option key={grade} value={grade}>{t("Grade {g}", { g: grade })}</option>)}
-          </select>
-        </label>
-        <label className="text-[16px] font-semibold">
-          {t("Reading language")}
-          <select className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={meta.readLang ?? "kn"} onChange={(event) => setMeta({ readLang: event.target.value as Lang })}>
-            {READ.map((lang) => <option key={lang} value={lang}>{lang}</option>)}
-          </select>
-        </label>
-      </form>
-      <div className="mt-8 grid gap-3">
-        <BigButton testId="launch-tour" tone="marigold" onClick={() => go("#/tour")}>
-          {t("2-minute tour")}
-        </BigButton>
-        <BigButton testId="launch-teacher" onClick={() => go("#/class")}>
-          <IconBook /> {t("I'm the teacher")}
-        </BigButton>
-        <BigButton testId="launch-home" tone="paper" onClick={() => go("#/home")}>
-          <IconHouse /> {t("Reading at home")}
-        </BigButton>
-        <BigButton testId="launch-school" tone="paper" onClick={() => go("#/school")}>
-          {t("I'm the head teacher")}
-        </BigButton>
-        <BigButton testId="launch-district" tone="paper" onClick={() => go("#/district")}>
-          {t("Block / district office")}
-        </BigButton>
-        <BigButton testId="launch-india" tone="paper" onClick={() => go("#/india")}>
-          {t("India view")}
-        </BigButton>
-        <BigButton testId="launch-self" tone="paper" onClick={() => go("#/self")}>
-          {t("Check my own reading")}
-        </BigButton>
-        <BigButton testId="launch-numeracy" tone="paper" onClick={() => go("#/numeracy")}>
-          {t("Numbers check")}
-        </BigButton>
+      {role === "teacher" && editing ? (
+        <form className="mt-2 grid gap-2" data-testid="class-setup" onSubmit={(event) => { event.preventDefault(); localStorage.setItem(CLASS_KEY, "1"); setEditing(false); }}>
+          <label className="text-[15px] font-semibold">
+            {t("Class name")}
+            <input className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={meta.className} onChange={(event) => setMeta({ className: event.target.value.slice(0, 20) })} />
+          </label>
+          <label className="text-[15px] font-semibold">
+            {t("Grade")}
+            <select className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={meta.grade} onChange={(event) => setMeta({ grade: Number(event.target.value) })}>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((grade) => <option key={grade} value={grade}>{t("Grade {g}", { g: grade })}</option>)}
+            </select>
+          </label>
+          <label className="text-[15px] font-semibold">
+            {t("Reading language")}
+            <select className="mt-1 w-full rounded-[10px] border border-indigo px-3 text-[18px]" value={meta.readLang ?? "kn"} onChange={(event) => setMeta({ readLang: event.target.value as Lang })}>
+              {READ_LANGS.map((lang) => <option key={lang.id} value={lang.id}>{lang.label}</option>)}
+            </select>
+          </label>
+          <button type="submit" data-testid="save-class" className="tap rounded-[10px] bg-indigo px-4 text-[18px] font-semibold text-chalk">{t("Save class")}</button>
+        </form>
+      ) : null}
+      {role === "teacher" && !editing ? (
+        <button type="button" className="tap mt-2 self-start text-[16px] font-semibold text-indigo underline" onClick={() => setEditing(true)}>{t("Edit class")}</button>
+      ) : null}
+      {role ? (
+        <div className="mt-2 grid gap-2">
+          {HUBS[role].map(([hash, label, id]) => (
+            <button key={hash} type="button" data-testid={id || undefined} className="tap rounded-[10px] border-[1.5px] border-indigo px-3 text-left text-[18px] font-semibold text-indigo" onClick={() => go(hash)}>
+              {t(label)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="mt-4">
+        <BigButton testId="launch-tour" onClick={() => go("#/tour")}>{t("2-minute tour")}</BigButton>
       </div>
-      <button
-        type="button"
-        data-testid="demo-toggle"
-        className="tap mt-8 flex items-center justify-between rounded-[10px] border-[1.5px] border-indigo px-4 text-[18px] font-semibold text-indigo"
-        onClick={() => update((current) => ({ ...current, demoMode: !current.demoMode }))}
-      >
-        <span>{t("Demo mode")}</span>
-        <span className={`rounded-[10px] px-3 py-0.5 ${db.demoMode ? "bg-leaf text-chalk" : "border border-ink/40 text-ink"}`}>{db.demoMode ? t("On") : t("Off")}</span>
-      </button>
-      <button type="button" className="tap mt-2 self-start text-[17px] font-semibold text-indigo underline" onClick={reset}>
-        {t("Reset demo data")}
-      </button>
-      <section className="mt-6" data-testid="sample-lines">
-        <p className="text-[17px] font-semibold text-indigo">{t("Say one of these to start a check")}</p>
-        <ul className="mt-1">
-          <li lang="en" className="row flex items-center py-2 text-[17px] leading-snug">
-            class teen bee, Ravi ka story wala, start karo
-          </li>
-          <li lang="hi" className="row flex items-center py-2 text-[17px] leading-snug">
-            कक्षा 3B रवि का स्टोरी टेस्ट शुरू करो
-          </li>
-          <li lang="kn" className="row flex items-center py-2 text-[17px] leading-snug">
-            ರವಿ ಕಥೆ
-          </li>
-        </ul>
-      </section>
-      <div className="mt-6 grid gap-2 text-[16px] leading-snug">
-        <p data-testid="privacy">
-          {t("Class records stay on this phone. Live mode uses the browser's speech service unless your school sets its own engine.")}
-        </p>
-        <p>
-          {db.demoMode
-            ? t("Demo readings are playing. Turn demo mode off to use the microphone.")
-            : indianEngineConfigured()
-              ? t("Child listening uses the Indian speech engine, with word times.")
-              : t("Word timing is approximate until an Indian engine URL is set.")}
-        </p>
-        <p data-testid="limits">{t("No login. Add this page to the home screen to open it like an app.")}</p>
-      </div>
+      <details className="mt-4">
+        <summary className="tap cursor-pointer text-[16px] font-semibold text-indigo">{t("Settings")}</summary>
+        <button
+          type="button"
+          data-testid="demo-toggle"
+          className="tap mt-2 flex w-full items-center justify-between rounded-[10px] border-[1.5px] border-indigo px-4 text-[18px] font-semibold text-indigo"
+          onClick={() => update((current) => ({ ...current, demoMode: !current.demoMode }))}
+        >
+          <span>{t("Demo mode")}</span>
+          <span className={`rounded-[10px] px-3 py-0.5 ${db.demoMode ? "bg-leaf text-chalk" : "border border-ink/40 text-ink"}`}>{db.demoMode ? t("On") : t("Off")}</span>
+        </button>
+        <button
+          type="button"
+          className="tap mt-2 self-start text-[16px] font-semibold text-indigo underline"
+          onClick={() => { if (window.confirm(t("Are you sure you want to reset the demo class?"))) reset(); }}
+        >
+          {t("Reset demo data")}
+        </button>
+        <div className="mt-2 grid gap-2 text-[15px] leading-snug">
+          <p data-testid="privacy">{t("Class records stay on this phone. Live mode uses the browser's speech service unless your school sets its own engine.")}</p>
+          <p>
+            {db.demoMode
+              ? t("Demo readings are playing. Turn demo mode off to use the microphone.")
+              : indianEngineConfigured()
+                ? t("Child listening uses the Indian speech engine, with word times.")
+                : t("Word timing is approximate until an Indian engine URL is set.")}
+          </p>
+          <p data-testid="limits">{t("No login. Add this page to the home screen to open it like an app.")}</p>
+        </div>
+      </details>
     </main>
+  );
+}
+
+function RoleCard({ testId, icon, title, line, on, onClick }: { testId: string; icon: ReactNode; title: string; line: string; on: boolean; onClick: () => void }) {
+  return (
+    <button type="button" data-testid={testId} aria-pressed={on} onClick={onClick} className={`tap flex items-start gap-2 rounded-[10px] border-[1.5px] p-2 text-left ${on ? "border-indigo bg-indigo/5" : "border-indigo"}`}>
+      <span className="text-indigo">{icon}</span>
+      <span>
+        <span className="block text-[18px] font-semibold text-indigo">{title}</span>
+        <span className="block text-[15px] leading-snug">{line}</span>
+      </span>
+    </button>
   );
 }

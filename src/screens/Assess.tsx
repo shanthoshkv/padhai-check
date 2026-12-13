@@ -467,6 +467,14 @@ export function Assess() {
                 go(route ?? `#/class?cmd=${encodeURIComponent(said)}`);
               }}
             />
+            <section data-testid="sample-lines">
+              <p className="text-[17px] font-semibold text-indigo">{t("Say one of these to start a check")}</p>
+              <ul className="mt-1">
+                <li lang="en" className="py-1 text-[17px] leading-snug">class teen bee, Ravi ka story wala, start karo</li>
+                <li lang="hi" className="py-1 text-[17px] leading-snug">कक्षा 3B रवि का स्टोरी टेस्ट शुरू करो</li>
+                <li lang="kn" className="py-1 text-[17px] leading-snug">ರವಿ ಕಥೆ</li>
+              </ul>
+            </section>
             {parsed.ready && student && level ? null : (
             <div className="grid grid-cols-3 gap-2" data-testid="command-chips">
               <CommandChip label={t("Class")} value={parsed.classId ? parsed.classId.toUpperCase() : "—"} on={Boolean(parsed.classId)} />

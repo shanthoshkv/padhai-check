@@ -2,12 +2,14 @@ import { go } from "../router";
 import { anonCsv } from "../score/anon";
 import { LOW_N, STATUSES, benchmark, coaching, trust } from "../score/benchmark";
 import { calibrationReport, learnByLang } from "../score/calibration";
+import { READ_LANGS } from "../langs";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import { LEVEL_NAME } from "../types";
 import { BigButton, Top } from "../ui";
 
 const pct = (x: number | null) => (x === null ? "n/a" : `${(x * 100).toFixed(1)}%`);
+const langName = (id: string) => READ_LANGS.find((item) => item.id === id)?.label ?? id;
 
 export function Benchmark() {
   const { t } = useT();
@@ -55,7 +57,7 @@ export function Benchmark() {
               <ul className="mt-2 grid gap-2 sm:grid-cols-3">
                 {tr.langs.map((l) => (
                   <li key={l.lang}>
-                    <div className="text-[16px] font-semibold">{l.lang.toUpperCase()}: {l.pct}% <span className="font-normal">(n={l.n})</span></div>
+                    <div className="text-[16px] font-semibold">{langName(l.lang)}: {l.pct}% <span className="font-normal">(n={l.n})</span></div>
                     <div className="h-3 overflow-hidden rounded-[4px] border border-indigo/30" role="img" aria-label={`${l.lang} ${l.pct}%`}>
                       <div className={l.low ? "h-full bg-marigold" : "h-full bg-leaf"} style={{ width: `${l.pct}%` }} />
                     </div>
@@ -100,7 +102,7 @@ export function Benchmark() {
               <ul className="text-[18px]">
                 {cal.map((c) => (
                   <li key={c.lang}>
-                    {c.lang.toUpperCase()}: {pct(c.before)} {"→"} {pct(c.after)} {t("agreement")}
+                    {langName(c.lang)}: {pct(c.before)} {"→"} {pct(c.after)} {t("agreement")}
                     {c.pairs ? <> · {t("Calibrated from {n} teacher corrections", { n: c.n })}: {learned[c.lang]!.pairs.map((p) => `${p.heard}→${p.word}`).join(", ")}</> : <> · {t("Not enough repeated corrections yet")}</>}
                     {c.low ? <div className="text-[14px] font-semibold text-marigold">{t("Too few words to trust this yet; treat it as a hint.")}</div> : null}
                   </li>
