@@ -15,6 +15,7 @@ import { latestCheck } from "../storage";
 import { useStore } from "../store";
 import speakPack from "../strings/speak";
 import { PdfReport } from "./PdfReport";
+import { useTri } from "../tri";
 
 addStrings(speakPack);
 import { DIAGNOSIS_NAME, LEVEL_NAME } from "../types";
@@ -169,6 +170,8 @@ export function Student({ id }: { id: string }) {
   const { db, update } = useStore();
   const { t } = useT();
   const [pdf, setPdf] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const tr = useTri();
   const student = db.students.find((item) => item.id === id);
   if (!student) return null;
   const attempts = db.attempts
@@ -229,8 +232,8 @@ export function Student({ id }: { id: string }) {
               <BigButton tone="paper" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${student.name.split(" ")[0]}'s reading progress: ${shareLink()}`)}`, "_blank")}>
                 {t("Share with parent (WhatsApp)")}
               </BigButton>
-              <BigButton tone="paper" onClick={() => void navigator.clipboard?.writeText(shareLink())}>
-                {t("Copy parent link")}
+              <BigButton tone="paper" onClick={() => void navigator.clipboard?.writeText(shareLink()).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); })}>
+                {copied ? tr("Copied ✓") : t("Copy parent link")}
               </BigButton>
               <BigButton
                 tone="paper"

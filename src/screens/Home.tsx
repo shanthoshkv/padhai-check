@@ -1,3 +1,4 @@
+import { useTri } from "../tri";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parentStats } from "../copy";
 import { ReadAlong } from "../readalong";
@@ -126,6 +127,7 @@ function ReadWithMe({ lang, level, onBack }: { lang: Lang; level: Level | undefi
 export function HomeStudent({ id }: { id: string }) {
   const { db } = useStore();
   const { t } = useT();
+  const tr = useTri();
   const [rwm, setRwm] = useState(false);
   const student = db.students.find((item) => item.id === id);
   if (!student) return null;
@@ -137,7 +139,7 @@ export function HomeStudent({ id }: { id: string }) {
   return (
     <main className="pl-14 pr-4 py-6" data-testid="home-student">
       <button type="button" className="tap text-[20px] font-semibold text-indigo" onClick={() => go("#/home")}>
-        ← Everyone
+        ← {tr("Everyone")}
       </button>
       <div className="mt-4 grid place-items-center gap-2 text-indigo">
         <IconHouse />
@@ -148,7 +150,7 @@ export function HomeStudent({ id }: { id: string }) {
       </div>
       <div className="mt-6 grid gap-3">
         <BigButton testId="home-read" onClick={() => go(`#/test?home=${student.id}`)}>
-          Read
+          {tr("Read")}
         </BigButton>
         <BigButton testId="home-rwm" tone="paper" onClick={() => setRwm(true)}>
           {t("Read with me")}

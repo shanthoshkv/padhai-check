@@ -22,6 +22,13 @@ const BUTTON = "tap rounded-[10px] bg-indigo px-4 text-[16px] font-semibold text
 const checksOf = (attempts: Attempt[], id: string) =>
   attempts.filter((a) => a.studentId === id && a.source !== "practice" && !a.unclear).sort((a, b) => +new Date(a.at) - +new Date(b.at));
 
+function useToast() {
+  const tr = useTri();
+  const [on, setOn] = useState(false);
+  const toast = on ? <p role="status" className="rounded-[10px] bg-leaf px-3 py-2 text-[16px] font-semibold text-chalk">{tr("Saved ✓")}</p> : null;
+  return [toast, () => { setOn(true); window.setTimeout(() => setOn(false), 2000); }] as const;
+}
+
 export function classAverage(db: DB) {
   const latest = db.students.map((s) => checksOf(db.attempts, s.id).at(-1)?.wcpm).filter((w): w is number => w !== undefined);
   return latest.length ? latest.reduce((a, b) => a + b, 0) / latest.length : undefined;
@@ -45,6 +52,7 @@ export function Progress() {
   const [pdf, setPdf] = useState<PdfWhat | null>(null);
   const [weakFirst, setWeakFirst] = useState(false);
   const [said, setSaid] = useState("");
+  const [toast, flash] = useToast();
   const entry = parseEntry(said, db.students);
   const speed = (id: string) => checksOf(db.attempts, id).at(-1)?.wcpm ?? Infinity;
   const bandOf = (id: string) => {
@@ -81,11 +89,12 @@ export function Progress() {
           <h2 className="text-[20px] font-bold text-indigo">{tr("Add by voice")}</h2>
           <WisprField value={said} onChange={setSaid} example="Ravi 45 words 90 percent" testId="entry-field" />
           {entry ? (
-            <button type="button" className={BUTTON} onClick={() => { update((c) => addAttempt(c, manualAttempt(entry.student.id, new Date().toLocaleDateString("en-CA"), entry.wcpm, entry.accuracy))); setSaid(""); }}>
+            <button type="button" className={BUTTON} onClick={() => { update((c) => addAttempt(c, manualAttempt(entry.student.id, new Date().toLocaleDateString("en-CA"), entry.wcpm, entry.accuracy))); setSaid(""); flash(); }}>
               Save: {entry.student.name}, {entry.wcpm} WCPM, {entry.accuracy}%
             </button>
           ) : said ? <p className="text-[15px]">{tr("Say name, words a minute, and accuracy percent.")}</p> : null}
         </div>
+        {toast}
         <h2 className="text-[20px] font-bold text-indigo">{tr("Class average")}</h2>
         <ProgressChart points={average} target={nipunTarget(db.meta?.grade)} />
         <input className={FIELD} aria-label={tr("Search by name")} placeholder={tr("Search by name")} value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -117,6 +126,7 @@ function Row({ student }: { student: Student }) {
   const [wcpm, setWcpm] = useState("");
   const [accuracy, setAccuracy] = useState("");
   const [note, setNote] = useState("");
+  const [toast, flash] = useToast();
   const checks = checksOf(db.attempts, student.id);
   const last = checks.at(-1);
   const prev = checks.at(-2);
@@ -129,7 +139,7 @@ function Row({ student }: { student: Student }) {
   }
   function remove() {
     if (window.confirm(`Delete ${student.name} and all their results?`))
-      update((c) => ({ ...c, students: c.students.filter((s) => s.id !== student.id), attempts: c.attempts.filter((a) => a.studentId !== student.id) }));
+      update((c) => ({ ...c, students: c.students.filter((s) => s.id !== student.id), attempts: c.attempts.filter((a) => a.studentId !== student.id), notes: c.notes.filter((n) => n.studentId !== student.id), visits: c.visits.filter((v) => v.studentId !== student.id), absences: c.absences.filter((v) => v.studentId !== student.id), practices: c.practices.filter((p) => p.studentId !== student.id) }));
   }
   function share() {
     const link = `${location.origin}${location.pathname}${parentHash(db, student.id)}`;
@@ -139,6 +149,7 @@ function Row({ student }: { student: Student }) {
   function add(event: FormEvent) {
     event.preventDefault();
     update((current) => addAttempt(current, { ...manualAttempt(student.id, date, Number(wcpm), Number(accuracy)), note: note.trim() || undefined }));
+    flash();
     setNote("");
     setWcpm("");
     setAccuracy("");
@@ -174,6 +185,7 @@ function Row({ student }: { student: Student }) {
               ))}
             </tbody>
           </table>
+          {toast}
           <form className="grid grid-cols-3 gap-2" onSubmit={add}>
             <input className={`${FIELD} col-span-3`} aria-label="Date" type="date" required max={today} value={date} onChange={(e) => setDate(e.target.value)} />
             <input className={FIELD} aria-label="Words per minute" placeholder="WCPM" type="number" required min={0} max={300} value={wcpm} onChange={(e) => setWcpm(e.target.value)} />

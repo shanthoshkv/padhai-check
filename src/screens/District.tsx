@@ -55,7 +55,7 @@ export function District() {
           <BigButton tone="paper" onClick={() => schools.length && window.print()} testId="district-print">
             {t("Print district report")}
           </BigButton>
-          <BigButton tone="red" onClick={() => { setSchools([]); setSel(null); }}>
+          <BigButton tone="red" onClick={() => { if (window.confirm("Clear every loaded school?")) { setSchools([]); setSel(null); } }}>
             Clear
           </BigButton>
         </div>
@@ -138,7 +138,7 @@ export function District() {
                   </span>
                   <span className="text-[26px] font-bold text-leaf">{r.pct}%</span>
                   <AserBar counts={r.aser} />
-                  <button type="button" className="no-print text-[14px] text-redpen underline" onClick={() => setSchools(schools.filter((x) => x !== s))}>
+                  <button type="button" className="no-print text-[14px] text-redpen underline" onClick={() => { if (window.confirm(`Remove ${s.school}?`)) setSchools(schools.filter((x) => x !== s)); }}>
                     Remove
                   </button>
                   {sel?.school === s.school ? <div className="sm:col-span-5"><SchoolDrill s={s} cls={sel.cls} onClass={(cls) => setSel({ school: s.school, cls })} /></div> : null}

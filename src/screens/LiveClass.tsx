@@ -256,7 +256,7 @@ export function LiveClass() {
       setOn(true);
       meter.current = window.setInterval(() => setLevel(session.level()), 200);
     } catch {
-      setMsg("The microphone did not start. Use Chrome or Edge, and allow the mic.");
+      setMsg("The microphone did not start. Use Chrome or Edge. Tap the lock icon in the address bar, set Microphone to Allow, then press Record again.");
     }
   }
 
@@ -382,7 +382,9 @@ export function LiveClass() {
           {SPEAK.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
       </label>
-      <section className="grid gap-2 rounded-[10px] border border-indigo p-3" data-testid="folder-picker">
+      <details className="rounded-[10px] border border-indigo p-3" data-testid="folder-picker">
+        <summary className="tap cursor-pointer text-[18px] font-semibold text-indigo">Save folder{path ? `: ${path}` : " (optional)"}</summary>
+        <div className="mt-2 grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[18px] font-semibold">Save folder</h2>
           <button type="button" className="tap rounded-[10px] bg-indigo px-3 text-[16px] font-semibold text-chalk disabled:opacity-60" disabled={picking} onClick={() => void chooseFolder()}>{picking ? "Opening…" : "Save folder"}</button>
@@ -412,7 +414,8 @@ export function LiveClass() {
             )) : <li className="px-3 py-6 text-[15px]">This folder is empty, or no folder is open.</li>}
           </ul>
         </div>
-      </section>
+        </div>
+      </details>
 
       <div className="flex flex-wrap gap-2">
         {db.students.slice(0, 12).map((student) => (

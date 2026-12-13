@@ -203,7 +203,7 @@ export function Dashboard() {
                   onClick={() => go(`#/student/${row.student.id}`)}
                 >
                   <span className="text-indigo">
-                    <DiagnosisIcon name={latestCheck(db, row.student.id)?.diagnosis ?? "decoding"} />
+                    {latestCheck(db, row.student.id)?.diagnosis ? <DiagnosisIcon name={latestCheck(db, row.student.id)!.diagnosis!} /> : null}
                   </span>
                   <span>
                     <span className="block text-[20px] font-semibold" lang={row.student.lang}>

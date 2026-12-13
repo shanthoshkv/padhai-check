@@ -618,6 +618,7 @@ export function Assess() {
 
       {step === "noise" ? (
         <section className="grid min-h-screen place-items-center pl-14 pr-4 py-8 text-center" data-testid="noise">
+          {student ? <p className="mb-3 text-[20px] font-semibold text-indigo">{t("Reading language")}: {READ_LANGS.find((l) => l.id === student.lang)?.label}</p> : null}
           {!(db.demoMode && demo !== "live") && !liveBrowser() ? <p className="mb-3 text-[18px]">{t("Live listening needs Chrome or Edge.")}</p> : null}
           {micError ? (
             <div className="grid gap-4">
