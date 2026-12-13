@@ -1,17 +1,19 @@
 import { useRef, useState } from "react";
 import { promptsFor, type SpeakKind, type SpeakPrompt } from "../content/speak";
 import { addStrings, useT } from "../i18n";
-import pack from "../strings/speak";
-
-addStrings(pack);
 import { go } from "../router";
+import { keptClipIds } from "../score/clips";
 import { feedback, measureSpeaking, type SpeakMeasures } from "../score/speaking";
+import { deleteClip, loadClip, saveClip } from "../speech/audioStore";
 import { openEar, type EarFrame } from "../speech/capture";
 import { startWebSpeech } from "../speech/stt";
 import { speak } from "../speech/tts";
 import { useStore } from "../store";
+import pack from "../strings/speak";
 import type { Lang, Passage, Word } from "../types";
 import { BigButton, SpeakerButton, Top } from "../ui";
+
+addStrings(pack);
 
 const LABEL: Record<SpeakKind, string> = {
   picture: "Picture talk",
@@ -41,7 +43,7 @@ function Picture({ name }: { name: string }) {
 }
 
 export function Speak() {
-  const { db } = useStore();
+  const { db, update } = useStore();
   const { t, lang } = useT();
   const ui = uiLine(lang);
   const grade = db.meta?.grade ?? 3;
@@ -58,8 +60,26 @@ export function Speak() {
   const [url, setUrl] = useState("");
   const [measures, setMeasures] = useState<SpeakMeasures | null>(null);
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
+  const [child, setChild] = useState(db.students[0]?.id ?? "child");
   const stopRef = useRef<(() => void) | null>(null);
   const busy = useRef(false);
+  const held = useRef<{ blob: Blob; measures: SpeakMeasures; activity: string } | null>(null);
+  const live = useRef({ consent: db.speakConsent, child });
+  live.current = { consent: db.speakConsent, child };
+
+  function persist(blob: Blob, scored: SpeakMeasures, activity: string, studentId: string) {
+    const id = `spk-${studentId}-${activity}-${Date.now()}`;
+    void saveClip(id, blob);
+    update((current) => {
+      const row = { id, studentId, activity, at: new Date().toISOString(), ...scored };
+      const log = [...(current.speakLog ?? []), row];
+      const mine = log.filter((item) => item.studentId === studentId && item.activity === activity).map((item) => item.id);
+      const { drop } = keptClipIds(mine);
+      drop.forEach((old) => void deleteClip(old));
+      const gone = new Set(drop);
+      return { ...current, speakConsent: true, speakLog: log.filter((item) => !gone.has(item.id)) };
+    });
+  }
   const bag = useRef<{ words: Word[]; frames: EarFrame[] }>({ words: [], frames: [] });
 
   function resetBag() {
@@ -136,6 +156,8 @@ export function Speak() {
         setTip(note.tip);
         setUrl(nextUrl);
         setMode("done");
+        held.current = { blob, measures: scored, activity: prompt.kind };
+        if (live.current.consent) persist(blob, scored, prompt.kind, live.current.child);
         busy.current = false;
       };
       if (!rec || rec.state === "inactive") finish(new Blob(chunks, { type: "audio/webm" }));
@@ -154,6 +176,14 @@ export function Speak() {
     <main data-testid="speak-screen">
       <Top title="Speaking (beta)" onBack={() => go("#/")} />
       <div className="grid gap-4 pl-14 pr-4 py-4">
+        <p className="text-[16px]">{t("Browser speech recognition may send audio to the browser vendor.")}</p>
+        {db.students.length > 1 ? (
+          <div className="flex flex-wrap gap-2">
+            {db.students.map((student) => (
+              <button key={student.id} type="button" className={`tap rounded-[10px] border-[1.5px] px-3 text-[16px] font-semibold ${child === student.id ? "border-indigo bg-indigo text-chalk" : "border-indigo text-indigo"}`} onClick={() => setChild(student.id)}>{student.name}</button>
+            ))}
+          </div>
+        ) : null}
         {mode === "pick" ? kinds.map((kind) => (
           <button key={kind} type="button" className="tap rounded-[10px] border-[1.5px] border-indigo px-3 text-left text-[18px] font-semibold text-indigo" onClick={() => { setPrompt(prompts.find((item) => item.kind === kind) ?? null); resetBag(); setTurn(0); setMode("ready"); }}>
             {t(LABEL[kind])}
@@ -187,7 +217,19 @@ export function Speak() {
                     ))}
                   </div>
                 ) : null}
-                {url ? <button type="button" className="tap self-start rounded-[10px] border-[1.5px] border-indigo px-3 text-[16px] font-semibold text-indigo" onClick={() => new Audio(url).play()}>{t("Play it back")}</button> : null}
+                {url ? <button type="button" className="tap self-start rounded-[10px] border-[1.5px] border-indigo px-3 text-[16px] font-semibold text-indigo" onClick={() => {
+                  const audio = new Audio(url);
+                  if (!db.speakConsent) audio.onended = () => { URL.revokeObjectURL(url); setUrl(""); };
+                  void audio.play();
+                }}>{t("Play it back")}</button> : null}
+                {db.speakConsent !== true ? (
+                  <div className="grid gap-2">
+                    <p className="text-[16px]">{t("Recordings stay on this device. You can delete them here.")}</p>
+                    <button type="button" className="tap self-start rounded-[10px] border-[1.5px] border-indigo px-3 text-[16px] font-semibold text-indigo" onClick={() => { if (held.current) persist(held.current.blob, held.current.measures, held.current.activity, child); }}>{t("Save on this device")}</button>
+                    <button type="button" className="tap self-start text-[16px] font-semibold text-indigo underline" onClick={() => update((current) => ({ ...current, speakConsent: false }))}>{t("Don't save")}</button>
+                  </div>
+                ) : null}
+                {prompt ? <ThenNow studentId={child} activity={prompt.kind} /> : null}
               </>
             ) : null}
             <BigButton onClick={() => {
@@ -198,7 +240,31 @@ export function Speak() {
             <button type="button" className="tap self-start text-[16px] font-semibold text-indigo underline" onClick={() => { stopRef.current?.(); setPrompt(null); setMode("pick"); }}>{t("Back")}</button>
           </>
         ) : null}
+        <button type="button" className="tap self-start text-[16px] font-semibold text-indigo underline" onClick={() => {
+          const ids = (db.speakLog ?? []).map((item) => item.id);
+          ids.forEach((id) => void deleteClip(id));
+          update((current) => ({ ...current, speakLog: [] }));
+        }}>{t("Delete my recordings")}</button>
       </div>
     </main>
+  );
+}
+
+function ThenNow({ studentId, activity }: { studentId: string; activity: string }) {
+  const { db } = useStore();
+  const { t } = useT();
+  const mine = (db.speakLog ?? []).filter((item) => item.studentId === studentId && item.activity === activity);
+  if (mine.length < 2) return null;
+  const first = mine[0];
+  const latest = mine[mine.length - 1];
+  async function play(id: string) {
+    const blob = await loadClip(id);
+    if (blob) new Audio(URL.createObjectURL(blob)).play();
+  }
+  return (
+    <div className="flex gap-2">
+      <button type="button" className="tap rounded-[10px] border-[1.5px] border-indigo px-3 text-[16px] font-semibold text-indigo" onClick={() => void play(first.id)}>{t("Then")}</button>
+      <button type="button" className="tap rounded-[10px] border-[1.5px] border-indigo px-3 text-[16px] font-semibold text-indigo" onClick={() => void play(latest.id)}>{t("Now")}</button>
+    </div>
   );
 }

@@ -197,6 +197,26 @@ export interface DB {
   uiLang?: "en" | "hi" | "kn";
   cards?: SrsCard[];
   prepLog?: PrepLog[];
+  /** Speaking measures only. Audio lives in IndexedDB. */
+  speakLog?: SpeakTurn[];
+  speakConsent?: boolean;
+}
+
+export interface SpeakTurn {
+  id: string;
+  studentId: string;
+  activity: string;
+  at: string;
+  talkSec: number;
+  longestPause: number;
+  wpm: number;
+  differentWords: number;
+  fillers: number;
+  repeats: number;
+  volume: number;
+  pitchRange: number;
+  targets: number;
+  ideas: number;
 }
 
 export const LEVELS: Level[] = ["letters", "words", "sentences", "paragraph", "story"];

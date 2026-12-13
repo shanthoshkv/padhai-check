@@ -27,4 +27,11 @@ export default {
   "App says": { hi: "ऐप बोलेगा", kn: "ಅಪ್ ಹೇಳುತ್ತದೆ" },
   "Praise": { hi: "तारीफ़", kn: "ಹೊಗಳಿಕೆ" },
   "One tip": { hi: "एक सुझाव", kn: "ಒಂದು ಸಲಹೆ" },
+  "Save on this device": { hi: "इस फ़ोन पर रखें", kn: "ಈ ಫೋನಿನಲ್ಲಿ ಇಡಿ" },
+  "Don't save": { hi: "न रखें", kn: "ಇಡಬೇಡಿ" },
+  "Recordings stay on this device. You can delete them here.": { hi: "आवाज़ इस फ़ोन पर रहती है. यहाँ मिटा सकते हैं.", kn: "ಧ್ವನಿ ಈ ಫೋನಿನಲ್ಲೇ ಇರುತ್ತದೆ. ಇಲ್ಲಿ ಅಳಿಸಬಹುದು." },
+  "Browser speech recognition may send audio to the browser vendor.": { hi: "ब्राउज़र की पहचान आवाज़ को ब्राउज़र वाली कंपनी तक भेज सकती है.", kn: "ಬ್ರೌಸರ್ ಗುರುತಿಸುವಿಕೆ ಧ್ವನಿಯನ್ನು ಬ್ರೌಸರ್ ಕಂಪನಿಗೆ ಕಳುಹಿಸಬಹುದು." },
+  "Delete my recordings": { hi: "मेरी आवाज़ मिटाएँ", kn: "ನನ್ನ ಧ್ವನಿ ಅಳಿಸಿ" },
+  "Then": { hi: "पहले", kn: "ಮೊದಲು" },
+  "Now": { hi: "अब", kn: "ಈಗ" },
 } as Record<string, { hi: string; kn: string }>;

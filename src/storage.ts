@@ -57,6 +57,8 @@ export function loadDB(): DB {
           practices: parsed.practices ?? [],
           cards: parsed.cards ?? [],
           prepLog: parsed.prepLog ?? [],
+          speakLog: parsed.speakLog ?? [],
+          speakConsent: parsed.speakConsent,
           meta: validMeta(parsed.meta) ?? parsed.meta,
         });
       }
@@ -162,6 +164,8 @@ export function exportClass(db: DB): string {
       meta: db.meta,
       cards: db.cards ?? [],
       prepLog: db.prepLog ?? [],
+      speakLog: db.speakLog ?? [],
+      speakConsent: db.speakConsent,
     },
     null,
     2,
