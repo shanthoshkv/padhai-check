@@ -9,3 +9,4 @@ dist/
 .playwright-mcp/
 *.mp4
 *.srt
+data/national.db*

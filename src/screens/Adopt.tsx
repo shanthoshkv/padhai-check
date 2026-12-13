@@ -99,6 +99,9 @@ export function Adopt() {
         <button type="button" className="text-[16px] font-semibold text-indigo underline" onClick={() => go("#/")}>Back</button>
         <h1 className="text-[26px] font-bold text-indigo">Admin desk</h1>
       </header>
+      <button type="button" data-testid="open-nationaldb" className="tap rounded-[10px] bg-indigo px-3 text-[18px] font-semibold text-chalk" onClick={() => go("#/nationaldb")}>
+        National database
+      </button>
       <p className="text-[16px]">Names and recordings stay on this phone. Admins read class counts for their own posting. A demo class cannot be submitted.</p>
 
       <section className="grid gap-2 rounded-[10px] border border-indigo p-3">

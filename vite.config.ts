@@ -5,6 +5,29 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
+/** Read-only view of the laptop database. Dev server only; the live site has no database. */
+function nationalDbPlugin(): Plugin {
+  return {
+    name: "national-db",
+    configureServer(server) {
+      server.middlewares.use("/api/nationaldb", (req, res) => {
+        // imported on demand: node:sqlite needs Node 22+, and builds must not load it
+        void import("./scripts/national-db.mjs")
+          .then(async ({ queryNationalDb }) => {
+            const body = await queryNationalDb(new URL(req.url ?? "", "http://localhost").searchParams);
+            res.setHeader("Content-Type", "application/json");
+            res.end(JSON.stringify(body));
+          })
+          .catch((err) => {
+            server.config.logger.error(String(err));
+            res.statusCode = 500;
+            res.end("{}");
+          });
+      });
+    },
+  };
+}
+
 function windowsFolder(): Promise<string> {
   const script = path.join(path.dirname(fileURLToPath(import.meta.url)), "scripts", "pick-folder.ps1");
   return new Promise((resolve, reject) => {
@@ -140,7 +163,7 @@ function saveFolderPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), saveFolderPlugin()],
+  plugins: [react(), saveFolderPlugin(), nationalDbPlugin()],
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "api/**/*.test.ts"],

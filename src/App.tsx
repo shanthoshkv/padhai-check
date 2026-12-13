@@ -37,10 +37,11 @@ const Friday = lazy(() => import("./screens/Friday").then((m) => ({ default: m.F
 const Adopt = lazy(() => import("./screens/Adopt").then((m) => ({ default: m.Adopt })));
 const LiveClass = lazy(() => import("./screens/LiveClass").then((m) => ({ default: m.LiveClass })));
 const Progress = lazy(() => import("./screens/Progress").then((m) => ({ default: m.Progress })));
+const NationalDb = lazy(() => import("./screens/NationalDb").then((m) => ({ default: m.NationalDb })));
 const Manch = lazy(() => import("./manch/Manch").then((m) => ({ default: m.Manch })));
 
 /** Office screens are used on a laptop or tablet, so they get a wide page and no phone nav. */
-const WIDE: Route["name"][] = ["school", "district", "curriculum", "benchmark", "india", "mela", "adopt"];
+const WIDE: Route["name"][] = ["school", "district", "curriculum", "benchmark", "india", "mela", "adopt", "nationaldb"];
 
 function useRoute(): { route: Route; generation: number } {
   const [route, setRoute] = useState<Route>(() => parseHash(location.hash));
@@ -98,6 +99,7 @@ export function App() {
   else if (route.name === "news") screen = <News />;
   else if (route.name === "friday") screen = <Friday />;
   else if (route.name === "progress") screen = <Progress />;
+  else if (route.name === "nationaldb") screen = <NationalDb />;
   else if (route.name === "manch") screen = <Manch rest={route.rest} />;
 
   return (
