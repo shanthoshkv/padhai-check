@@ -89,14 +89,15 @@ ul.dots li { margin-bottom: 5px; }
     <div class="kicker" style="color:var(--gold)">Scaler × Wispr Flow Hackathon</div>
     <div class="kn">ಪಢಾಯಿ ಚೆಕ್</div>
     <div class="title">Padhai<br>Check</div>
-    <p class="lede">A one-minute, voice-first reading check. A government primary teacher hears every child read, in Kannada, Hindi or English, and learns what each one needs to practise next. The same checks roll up to the school, the district and the state.</p>
+    <p class="lede">A one-minute, voice-first reading check. A government primary teacher hears every child read, in Kannada, Hindi, English, Tamil, Telugu or Marathi, and learns what each one needs to practise next. The same checks roll up to the school, the district and the state.</p>
     <div class="pills"><span>Decoding</span><span>Speed</span><span>Phrasing</span><span>Comprehension</span></div>
     <div class="tag">INDIA RUNS ON VOICE</div>
   </div>
   <div class="right">
     <div class="kicker" style="color:var(--navy)">Start here</div>
     <div class="link"><div class="k">LIVE</div><div class="u">padhai-check.vercel.app</div><div class="d">Pick a role: teacher, parent, head teacher or district office. No login.</div></div>
-    <div class="link"><div class="k">CODE</div><div class="u">github.com/shanthoshkv/padhai-check</div><div class="d">Public. 82 automated tests.</div></div>
+    <div class="link"><div class="k">CODE</div><div class="u">github.com/shanthoshkv/padhai-check</div><div class="d">Public. 113 automated tests, CI on every push.</div></div>
+    <div class="link"><div class="k">TWO-MINUTE TOUR</div><div class="u">padhai-check.vercel.app/#/tour</div><div class="d">Teacher, child, parent, district: seven steps, one tap each.</div></div>
     <div class="link"><div class="k">DEMO VIDEO</div><div class="u">youtu.be/7ACbwNd67xs</div><div class="d">The core check, under three minutes.</div></div>
     <div class="run"><b>Run it.</b> docker compose up --build, then open port 3000. Demo mode is on by default, so the app starts with no microphone, no API key and no .env file.</div>
   </div>
@@ -119,7 +120,7 @@ ul.dots li { margin-bottom: 5px; }
       <h3>How Padhai Check solves it</h3>
       <ol class="steps">
         <li data-n="01"><span><b>The teacher speaks one line,</b> in Hinglish if they like: “3B, Ravi ka story test start karo”. It works with Wispr Flow dictation or typing.</span></li>
-        <li data-n="02"><span><b>The child reads aloud for up to a minute.</b> Each word lights up as it is heard. Words correct per minute and pauses at punctuation are timed.</span></li>
+        <li data-n="02"><span><b>The child reads aloud for up to a minute,</b> one child or the whole class in one sitting. Each word lights up as it is heard. Words correct per minute and pauses at punctuation are timed.</span></li>
         <li data-n="03"><span><b>One diagnosis:</b> decoding, speed, phrasing or comprehension, from fixed, explainable rules on the phone. The teacher can correct any word.</span></li>
         <li data-n="04"><span><b>The child</b> gets stars and one word to practise. <b>The teacher</b> gets the passage marked like a notebook. <b>The parent</b> gets a WhatsApp line or a progress link in their language.</span></li>
         <li data-n="05"><span><b>The class page answers one question:</b> who needs me today, including children not heard this week. Class files merge into school and district views.</span></li>
@@ -170,10 +171,10 @@ ul.dots li { margin-bottom: 5px; }
   <h1>If a piece gets costly or stops,<br>the check still runs.</h1>
   <div class="row"><div class="name">Wispr Flow</div><p>Turns the teacher’s spoken command into clean text in a dictation box. The app holds no Wispr key.</p><div class="fb">The teacher types the same line. The check runs unchanged.</div></div>
   <div class="row"><div class="name">Browser speech<small>Web Speech API</small></div><p>Default engine for the child’s reading in live mode. Free. In Chrome the audio is processed by Google’s cloud service, so word timing is approximate and the app labels speed as approximate.</p><div class="fb">Demo mode and the Indian engine keep working. Saved recordings stay on the phone.</div></div>
-  <div class="row"><div class="name">Bhashini ASR<small>Government of India, optional</small></div><p>A built-in proxy (/api/stt) sends audio to Bhashini for Kannada and Hindi: the privacy-first path for children’s audio under the DPDP Act. Not yet tested against the live service.</p><div class="fb">Unset the address: the app falls back to browser speech after a 15-second timeout. No school is switched off by a vendor.</div></div>
+  <div class="row"><div class="name">Bhashini ASR<small>Government of India, optional</small></div><p>A built-in proxy (/api/stt) sends audio to Bhashini for Kannada and Hindi: the privacy-first path for children’s audio under the DPDP Act. Origin-checked, size-capped and rate-limited. Not yet tested against the live service.</p><div class="fb">Unset the address: the app falls back to browser speech after a 15-second timeout. No school is switched off by a vendor.</div></div>
   <div class="row"><div class="name">Browser text-to-speech</div><p>Reads praise and parent lines aloud.</p><div class="fb">The child still sees stars and practice. The teacher still sees all scores.</div></div>
   <div class="row"><div class="name">No language-model API</div><p>Scoring, diagnosis, practice choice, data-quality flags and reports are rules on the phone. No OpenAI or Google model key.</p><div class="fb">A model price change or outage cannot stop a check.</div></div>
-  <div class="row"><div class="name">Hosting and maps</div><p>A static site (Vercel now) that installs as an app and works offline after the first load. Class data stays on the phone. Map boundaries ship with the app; no map API key.</p><div class="fb">Any static host or the Docker image works. No backend to keep alive.</div></div>
+  <div class="row"><div class="name">Hosting and maps</div><p>A static site (Vercel now) that installs as an app and works offline after the first load. Class data stays on the phone. Map boundaries ship with the app; no map API key. Strict security headers.</p><div class="fb">Any static host or the Docker image works. No backend to keep alive.</div></div>
   <div class="foot"><span>Padhai Check · Scaler × Wispr Flow</span><span>Dependencies</span></div>
 </section>
 
@@ -196,13 +197,14 @@ ul.dots li { margin-bottom: 5px; }
         <li>On-device Indian speech models, so offline schools need no network.</li>
         <li>Real VSK integration, which needs a state MoU. Today’s export format is a guess.</li>
         <li>APAAR ID only after consent design under the DPDP Act.</li>
+        <li>Real accuracy numbers from consented, teacher-labelled recordings. The evaluation harness is built.</li>
         <li>More languages by adding passages when a state asks.</li>
       </ul></div>
   </div>
   <div class="card" style="margin-top:14px">
     <h3>Built in the prototype</h3>
     <div>
-      <span class="chip">Kannada, Hindi, English UI</span><span class="chip">Five reading levels</span><span class="chip">Live read-along</span><span class="chip">Live and demo reading</span><span class="chip">Notebook-style teacher card</span><span class="chip">Who needs me today</span><span class="chip">Voice commands</span><span class="chip">ASER and NIPUN levels</span><span class="chip">Practice groups</span><span class="chip">Progress graph</span><span class="chip">Parent link and WhatsApp</span><span class="chip">School and district roll-up</span><span class="chip">Data-quality flags</span><span class="chip">India district map</span><span class="chip">NAS comparison and VSK-style export</span><span class="chip">Numeracy check</span><span class="chip">Adult self-check</span><span class="chip">Reading Mela</span><span class="chip">Teacher time saved</span><span class="chip">Offline PWA</span><span class="chip">Docker</span><span class="chip">82 automated tests</span>
+      <span class="chip">Reading in 6 languages</span><span class="chip">Kannada, Hindi, English UI</span><span class="chip">Five reading levels</span><span class="chip">Live read-along</span><span class="chip">Live and demo reading</span><span class="chip">Notebook-style teacher card</span><span class="chip">Who needs me today</span><span class="chip">Voice commands</span><span class="chip">ASER and NIPUN levels</span><span class="chip">Practice groups and print sheets</span><span class="chip">Whole-class mode</span><span class="chip">Read with me</span><span class="chip">24-story library</span><span class="chip">Teacher calibration</span><span class="chip">Progress graph</span><span class="chip">Parent link and WhatsApp</span><span class="chip">School, district and class drill-down</span><span class="chip">NIPUN-style CSV</span><span class="chip">Data-quality flags</span><span class="chip">India district map</span><span class="chip">NAS comparison and VSK-style export</span><span class="chip">Numeracy check</span><span class="chip">Adult self-check</span><span class="chip">Reading Mela</span><span class="chip">Teacher time saved</span><span class="chip">Offline PWA</span><span class="chip">Docker</span><span class="chip">Guided tour</span><span class="chip">113 tests and CI</span>
     </div>
   </div>
   <div class="foot"><span>Padhai Check · Scaler × Wispr Flow</span><span>Launch plan</span></div>
